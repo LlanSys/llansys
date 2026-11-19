@@ -1,0 +1,196 @@
+<DemoFrame Title="LlanEd · Marking assistant" ProductSlug="@ProductSlug" OnReset="Reset">
+    <ol class="demo-steps">
+        @foreach (var (label, index) in Steps.Select((s, i) => (s, i)))
+        {
+            <li class="@(index == (int)stage ? "active" : index < (int)stage ? "done" : null)">@label</li>
+        }
+    </ol>
+
+    @switch (stage)
+    {
+        case Stage.Setup:
+            <div class="demo-panel">
+                <h3>@LlanEdDemoData.Course</h3>
+                <p class="muted">Your marking scheme (@LlanEdDemoData.MaxTotal marks):</p>
+                <ul class="rubric">
+                    @foreach (var q in LlanEdDemoData.Rubric)
+                    {
+                        <li><strong>Q@(q.Number) (@q.MaxMarks)</strong> @q.Prompt <span class="muted">— @string.Join(", ", q.Criteria)</span></li>
+                    }
+                </ul>
+                <button class="btn btn-primary" @onclick="CaptureAsync">Upload @scripts.Count sample scripts</button>
+            </div>
+            break;
+
+        case Stage.Capture:
+            <div class="demo-panel">
+                <h3>Reading scripts…</h3>
+                <div class="progress"><span style="width:@(progress)%"></span></div>
+                <p class="muted">@captureMessage</p>
+            </div>
+            break;
+
+        case Stage.Review:
+            <div class="demo-panel">
+                <h3>Review suggested marks</h3>
+                <p class="muted">Adjust any mark, then confirm. Flagged scripts had unclear handwriting.</p>
+                <div class="table-wrap">
+                    <table class="demo-table">
+                        <thead>
+                            <tr>
+                                <th>Student</th>
+                                @foreach (var q in LlanEdDemoData.Rubric)
+                                {
+                                    <th>Q@(q.Number) /@q.MaxMarks</th>
+                                }
+                                <th>Total</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var script in scripts)
+                            {
+                                <tr class="@(script == selected ? "selected" : null)">
+                                    <td>
+                                        <button class="link" @onclick="() => selected = script">@script.Student</button>
+                                        @if (script.LowConfidence && !script.Confirmed)
+                                        {
+                                            <span class="flag" title="Check handwriting">check</span>
+                                        }
+                                    </td>
+                                    @for (var i = 0; i < LlanEdDemoData.Rubric.Count; i++)
+                                    {
+                                        var index = i;
+                                        <td>
+                                            <input type="number" class="mark" min="0" max="@LlanEdDemoData.Rubric[index].MaxMarks"
+                                                   aria-label="@($"{script.Student} question {index + 1}")"
+                                                   value="@script.Final[index]"
+                                                   @onchange="e => SetMark(script, index, e.Value)" disabled="@script.Confirmed" />
+                                        </td>
+                                    }
+                                    <td><strong>@script.Total</strong></td>
+                                    <td>
+                                        @if (script.Confirmed)
+                                        {
+                                            <span class="ok">✓ confirmed</span>
+                                        }
+                                        else
+                                        {
+                                            <button class="btn btn-sm btn-secondary" @onclick="() => script.Confirmed = true">Confirm</button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                @if (selected is not null)
+                {
+                    <div class="feedback-card">
+                        <h4>Feedback for @selected.Student</h4>
+                        <ul>
+                            @for (var i = 0; i < selected.Feedback.Count; i++)
+                            {
+                                <li><strong>Q@(i + 1):</strong> @selected.Feedback[i]</li>
+                            }
+                        </ul>
+                    </div>
+                }
+
+                <div class="actions">
+                    <button class="btn btn-secondary" @onclick="ConfirmAll">Confirm all</button>
+                    <button class="btn btn-primary" disabled="@(!AllConfirmed)" @onclick="() => stage = Stage.Results">Release results</button>
+                </div>
+            </div>
+            break;
+
+        case Stage.Results:
+            <div class="demo-panel">
+                <h3>Class results</h3>
+                <div class="stats">
+                    <div><span>@Average.ToString("0.0")</span>Mean / @LlanEdDemoData.MaxTotal</div>
+                    <div><span>@scripts.Max(s => s.Total)</span>Highest</div>
+                    <div><span>@scripts.Count(s => s.Total * 2 < LlanEdDemoData.MaxTotal)</span>Below 50%</div>
+                    <div><span>@HardestQuestion</span>Hardest question</div>
+                </div>
+                <div class="bars">
+                    @foreach (var script in scripts.OrderByDescending(s => s.Total))
+                    {
+                        <div class="bar-row">
+                            <span>@script.Student</span>
+                            <span class="bar"><i style="width:@(script.Total * 100 / LlanEdDemoData.MaxTotal)%"></i></span>
+                            <span>@script.Total</span>
+                        </div>
+                    }
+                </div>
+                <p class="muted">In LlanEd, each student now receives their marks and personal feedback by email or SMS, and you can export to Excel or your LMS.</p>
+            </div>
+            break;
+    }
+</DemoFrame>
+
+@code {
+    private enum Stage { Setup, Capture, Review, Results }
+
+    private static readonly string[] Steps = ["Marking scheme", "Upload scripts", "Review & confirm", "Results"];
+
+    [Parameter, EditorRequired] public string ProductSlug { get; set; } = string.Empty;
+
+    private Stage stage;
+    private List<DemoScript> scripts = LlanEdDemoData.CreateScripts();
+    private DemoScript? selected;
+    private int progress;
+    private string captureMessage = string.Empty;
+    private int runId;
+
+    private bool AllConfirmed => scripts.All(s => s.Confirmed);
+
+    private double Average => scripts.Average(s => s.Total);
+
+    private string HardestQuestion => LlanEdDemoData.Rubric
+        .OrderBy(q => scripts.Average(s => (double)s.Final[q.Number - 1] / q.MaxMarks))
+        .Select(q => $"Q{q.Number}")
+        .First();
+
+    private async Task CaptureAsync()
+    {
+        var current = ++runId;
+        stage = Stage.Capture;
+
+        for (var i = 1; i <= scripts.Count; i++)
+        {
+            captureMessage = $"Script {i} of {scripts.Count}: {scripts[i - 1].Student} — splitting answers and matching to the marking scheme";
+            progress = i * 100 / scripts.Count;
+            StateHasChanged();
+            await Task.Delay(450);
+
+            if (current != runId)
+            {
+                return;
+            }
+        }
+
+        selected = scripts[0];
+        stage = Stage.Review;
+    }
+
+    private static void SetMark(DemoScript script, int question, object? value)
+    {
+        if (int.TryParse(value?.ToString(), out var mark))
+        {
+            script.Final[question] = Math.Clamp(mark, 0, LlanEdDemoData.Rubric[question].MaxMarks);
+        }
+    }
+
+    private void ConfirmAll() => scripts.ForEach(s => s.Confirmed = true);
+
+    private void Reset()
+    {
+        runId++;
+        scripts = LlanEdDemoData.CreateScripts();
+        selected = null;
+        progress = 0;
+        stage = Stage.Setup;
+    }
+}

@@ -1,0 +1,14 @@
+# Local development dependencies. Credentials are for local use only.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: llansys
+      POSTGRES_USER: llansys
+      POSTGRES_PASSWORD: llansys_dev
+    ports:
+      - "5433:5432"
+    volumes:
+      - llansys-pg:/var/lib/postgresql/data
+volumes:
+  llansys-pg:

@@ -1,0 +1,121 @@
+@page "/trial/{Slug}"
+@using LlanSys.Web.Domain.Features.Trials
+@using LlanSys.Web.Application.Features.Products.Public.GetProductDetail
+@inject RequestTrial Handler
+@inject GetProductDetail ProductQuery
+@inject NavigationManager Navigation
+
+<SeoMetadata Title="@($"{Heading} | LlanSys")" Description="Request a free trial or a guided demo of LlanSys software." Robots="noindex" />
+
+<section class="section">
+    <div class="container narrow">
+        @if (result is not null)
+        {
+            <div class="success-panel" role="status">
+                <h1>Thank you — we've got it.</h1>
+                <p>
+                    @(result.Source == TrialSource.Trial
+                        ? $"We'll set up your {result.ProductName} trial and email your login details within one working day."
+                        : $"A member of our team will contact you within one working day about {result.ProductName}.")
+                </p>
+                <a class="btn btn-secondary" href="products">Back to products</a>
+            </div>
+        }
+        else if (product is not null)
+        {
+            <p class="eyebrow">@product.Name</p>
+            <h1>@Heading</h1>
+            <p class="lead">@(IsTrial ? "Free for 14 days. No card needed." : "Tell us a little about your organisation and we'll get in touch.")</p>
+
+            <EditForm Model="Model" FormName="request-trial" OnValidSubmit="SubmitAsync" class="form" Enhance>
+                <FluentValidationValidator />
+                @if (error is not null)
+                {
+                    <p class="form-error" role="alert">@error</p>
+                }
+                <input type="hidden" name="Model.ProductSlug" value="@Slug" />
+                <input type="hidden" name="Model.Source" value="@Model!.Source" />
+
+                <label>Organisation name <InputText @bind-Value="Model.CompanyName" autocomplete="organization" /></label>
+                <ValidationMessage For="() => Model.CompanyName" />
+
+                <label>Your name <InputText @bind-Value="Model.ContactName" autocomplete="name" /></label>
+                <ValidationMessage For="() => Model.ContactName" />
+
+                <label>Work email <InputText type="email" @bind-Value="Model.ContactEmail" autocomplete="email" /></label>
+                <ValidationMessage For="() => Model.ContactEmail" />
+
+                <label>Phone (optional) <InputText type="tel" @bind-Value="Model.ContactPhone" autocomplete="tel" /></label>
+                <ValidationMessage For="() => Model.ContactPhone" />
+
+                <label>
+                    Organisation size
+                    <InputSelect @bind-Value="Model.OrganisationSize">
+                        <option value="@OrganisationSize.Solo">Just me</option>
+                        <option value="@OrganisationSize.Small">2–20 people</option>
+                        <option value="@OrganisationSize.Medium">21–200 people</option>
+                        <option value="@OrganisationSize.Large">More than 200</option>
+                    </InputSelect>
+                </label>
+
+                <label>Anything we should know? (optional) <InputTextArea @bind-Value="Model.Notes" rows="3" /></label>
+
+                <div class="hp" aria-hidden="true">
+                    <label>Website <InputText @bind-Value="Model.Website" tabindex="-1" autocomplete="off" /></label>
+                </div>
+
+                <button type="submit" class="btn btn-primary">@(IsTrial ? "Start my free trial" : "Request a call")</button>
+                <p class="muted small">We use these details only to respond to your request. See our <a href="privacy">privacy notice</a>.</p>
+            </EditForm>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter] public string Slug { get; set; } = string.Empty;
+
+    [SupplyParameterFromQuery(Name = "source")] public string? SourceQuery { get; set; }
+
+    [SupplyParameterFromForm] private RequestTrialRequest? Model { get; set; }
+
+    private ProductDetailView? product;
+    private RequestTrialResult? result;
+    private string? error;
+
+    private bool IsTrial => product is { TrialEnabled: true } && Model!.Source == TrialSource.Trial;
+
+    private string Heading => product is null ? "Request" : IsTrial ? $"Start your free {product.Name} trial" : $"Talk to us about {product.Name}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Model ??= new RequestTrialRequest
+        {
+            ProductSlug = Slug,
+            Source = string.Equals(SourceQuery, "sales", StringComparison.OrdinalIgnoreCase) ? TrialSource.Sales : TrialSource.Trial
+        };
+
+        product = await ProductQuery.HandleAsync(Slug, CancellationToken.None);
+        if (product is null)
+        {
+            Navigation.NotFound();
+        }
+        else if (!product.TrialEnabled)
+        {
+            Model.Source = TrialSource.Sales;
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        Model!.ProductSlug = Slug;
+        var response = await Handler.HandleAsync(Model, CancellationToken.None);
+        if (response.IsSuccess)
+        {
+            result = response.Data;
+        }
+        else
+        {
+            error = response.Message;
+        }
+    }
+}

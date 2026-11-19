@@ -1,0 +1,25 @@
+@page "/products"
+@inject GetProducts Query
+
+<SeoMetadata Title="Products | LlanSys"
+             Description="LlanSys software for education, payments, retail, Saccos, insurance, healthcare and pharmacies." />
+
+<section class="page-hero">
+    <div class="container">
+        <p class="eyebrow">Products</p>
+        <h1>Software for the way Kenyan organisations actually work</h1>
+        <p class="lead">Seven products, one platform: built to work together and paid for with M-Pesa.</p>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        <ProductGrid Products="products" />
+    </div>
+</section>
+
+@code {
+    private IReadOnlyList<ProductCard> products = [];
+
+    protected override async Task OnInitializedAsync() => products = await Query.HandleAsync(CancellationToken.None);
+}

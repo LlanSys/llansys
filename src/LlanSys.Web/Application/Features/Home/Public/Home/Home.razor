@@ -1,0 +1,57 @@
+@page "/"
+@using LlanSys.Web.Application.Features.Products.Public.GetProducts
+@inject GetProducts Query
+
+<SeoMetadata Title="LlanSys — Software for schools, Saccos, businesses and health facilities in Kenya"
+             Description="LlanSys builds practical software for Kenyan organisations: exam marking, payments, POS, Sacco, insurance, hospital and pharmacy systems."
+             CanonicalPath="/" />
+
+<section class="hero">
+    <div class="container hero-grid">
+        <div>
+            <p class="eyebrow">Built in Kenya, for Kenya</p>
+            <h1>Software that takes the paperwork off your hands.</h1>
+            <p class="lead">
+                From marking 300 exam scripts to reconciling a day of M-Pesa payments, LlanSys products do the
+                repetitive work so lecturers, Saccos, shops, clinics and agents can focus on people.
+            </p>
+            <div class="actions">
+                <a class="btn btn-primary" href="products">Explore products</a>
+                <a class="btn btn-secondary" href="products/llaned#demo">Try a live demo</a>
+            </div>
+        </div>
+        <div class="hero-card" aria-hidden="true">
+            <div class="hero-stat"><span>M-Pesa</span>built into every product</div>
+            <div class="hero-stat"><span>1 day</span>typical setup</div>
+            <div class="hero-stat"><span>KES</span>simple monthly pricing</div>
+        </div>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        <h2>The LlanSys product family</h2>
+        <p class="muted">Each product stands on its own, and they all share payments, customers and reporting.</p>
+        <ProductGrid Products="products" />
+    </div>
+</section>
+
+<section class="section alt">
+    <div class="container">
+        <h2>Why LlanSys</h2>
+        <div class="feature-grid">
+            <div class="feature"><h3>Local by design</h3><p>M-Pesa, KRA eTIMS, SHA and SASRA requirements are built in, not bolted on.</p></div>
+            <div class="feature"><h3>One platform</h3><p>Products share LlanPay, so payments reconcile themselves across everything you use.</p></div>
+            <div class="feature"><h3>Your data, protected</h3><p>Handled in line with the Kenya Data Protection Act 2019, with backups and audit trails.</p></div>
+            <div class="feature"><h3>Fair pricing</h3><p>Monthly plans in shillings. Start free and grow when you are ready.</p></div>
+        </div>
+    </div>
+</section>
+
+<CtaBand />
+
+@code {
+    private IReadOnlyList<ProductCard> products = [];
+
+    protected override async Task OnInitializedAsync() => products = await Query.HandleAsync(CancellationToken.None);
+}

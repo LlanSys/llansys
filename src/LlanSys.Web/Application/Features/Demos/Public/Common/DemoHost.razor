@@ -1,0 +1,44 @@
+@using LlanSys.Web.Application.Features.Demos.Public.LlanAssureDemo
+@using LlanSys.Web.Application.Features.Demos.Public.LlanEdDemo
+@using LlanSys.Web.Application.Features.Demos.Public.LlanHealthDemo
+@using LlanSys.Web.Application.Features.Demos.Public.LlanPayDemo
+@using LlanSys.Web.Application.Features.Demos.Public.LlanPharmDemo
+@using LlanSys.Web.Application.Features.Demos.Public.LlanPosDemo
+@using LlanSys.Web.Application.Features.Demos.Public.LlanSaccoDemo
+
+@* Static wrapper: each demo is its own Interactive Server island so the rest of the page stays static SSR. *@
+@switch (DemoKey)
+{
+    case "llaned":
+        <LlanEdDemo ProductSlug="@ProductSlug" @rendermode="InteractiveServer" />
+        break;
+    case "llanpay":
+        <LlanPayDemo ProductSlug="@ProductSlug" @rendermode="InteractiveServer" />
+        break;
+    case "llanpos":
+        <LlanPosDemo ProductSlug="@ProductSlug" @rendermode="InteractiveServer" />
+        break;
+    case "llansacco":
+        <LlanSaccoDemo ProductSlug="@ProductSlug" @rendermode="InteractiveServer" />
+        break;
+    case "llanassure":
+        <LlanAssureDemo ProductSlug="@ProductSlug" @rendermode="InteractiveServer" />
+        break;
+    case "llanhealth":
+        <LlanHealthDemo ProductSlug="@ProductSlug" @rendermode="InteractiveServer" />
+        break;
+    case "llanpharm":
+        <LlanPharmDemo ProductSlug="@ProductSlug" @rendermode="InteractiveServer" />
+        break;
+    default:
+        <div class="demo-placeholder">
+            <p><strong>Interactive demo in production.</strong> Want a guided walkthrough now?</p>
+            <a class="btn btn-secondary" href="trial/@ProductSlug?source=sales">Book a live demo</a>
+        </div>
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired] public string DemoKey { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string ProductSlug { get; set; } = string.Empty;
+}

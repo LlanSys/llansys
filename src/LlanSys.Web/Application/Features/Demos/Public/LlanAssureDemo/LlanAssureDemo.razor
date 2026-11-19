@@ -1,0 +1,137 @@
+@using LlanSys.Web.Application.Features.Demos.Public.Common
+
+<DemoFrame Title="LlanAssure · Agency desk" ProductSlug="@ProductSlug" OnReset="Reset">
+    <div class="demo-tabs">
+        <button class="@(tab == 0 ? "active" : null)" @onclick="() => tab = 0">Renewals</button>
+        <button class="@(tab == 1 ? "active" : null)" @onclick="() => tab = 1">Commissions</button>
+    </div>
+
+    @if (tab == 0)
+    {
+        <p class="muted small">Policies expiring in the next 30 days, soonest first.</p>
+        <div class="table-wrap">
+            <table class="demo-table">
+                <thead><tr><th>Client</th><th>Policy</th><th>Underwriter</th><th>Expires</th><th>Premium</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var policy in policies.OrderBy(p => p.DaysToExpiry))
+                    {
+                        <tr>
+                            <td><strong>@policy.Client</strong></td>
+                            <td>@policy.Cover</td>
+                            <td>@policy.Underwriter</td>
+                            <td><span class="pill @(policy.DaysToExpiry <= 7 ? "bad" : policy.DaysToExpiry <= 14 ? "warn" : null)">@policy.DaysToExpiry days</span></td>
+                            <td>@DemoFormat.Kes(policy.Premium)</td>
+                            <td><span class="pill @StatusClass(policy.Status)">@policy.Status</span></td>
+                            <td>
+                                @if (policy.Status == "Reminded")
+                                {
+                                    <button class="btn btn-sm btn-secondary" @onclick='() => policy.Status = "Renewed"'>Mark paid</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="actions" style="margin-bottom:0">
+            <button class="btn btn-primary btn-sm" disabled="@(!policies.Any(p => p.Status == "Due"))" @onclick="SendReminders">
+                Send reminders (SMS + WhatsApp + payment link)
+            </button>
+        </div>
+        @if (sent > 0)
+        {
+            <p class="notice">@sent reminders sent with LlanPay links. Clients who pay are renewed automatically.</p>
+        }
+    }
+    else
+    {
+        <div class="stats">
+            <div><span>@DemoFormat.Kes(Expected)</span>Expected commission</div>
+            <div><span>@DemoFormat.Kes(Received)</span>Received</div>
+            <div><span>@DemoFormat.Kes(Expected - Received)</span>Outstanding</div>
+        </div>
+        <div class="table-wrap">
+            <table class="demo-table">
+                <thead><tr><th>Underwriter</th><th>Policies</th><th>Expected</th><th>Received</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var group in policies.Where(p => p.Status == "Renewed").GroupBy(p => p.Underwriter))
+                    {
+                        var expected = group.Sum(p => p.Premium * p.CommissionRate);
+                        var received = ReceivedFor(group.Key, expected);
+                        <tr>
+                            <td>@group.Key</td>
+                            <td>@group.Count()</td>
+                            <td>@DemoFormat.Kes(expected)</td>
+                            <td>@DemoFormat.Kes(received)</td>
+                            <td><span class="pill @(received >= expected ? "good" : "warn")">@(received >= expected ? "Reconciled" : "Short-paid")</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (!policies.Any(p => p.Status == "Renewed"))
+        {
+            <p class="muted small">Renew some policies first to see commission due.</p>
+        }
+    }
+</DemoFrame>
+
+@code {
+    private sealed class Policy(string client, string cover, string underwriter, int daysToExpiry, decimal premium, decimal commissionRate, string status)
+    {
+        public string Client { get; } = client;
+        public string Cover { get; } = cover;
+        public string Underwriter { get; } = underwriter;
+        public int DaysToExpiry { get; } = daysToExpiry;
+        public decimal Premium { get; } = premium;
+        public decimal CommissionRate { get; } = commissionRate;
+        public string Status { get; set; } = status;
+    }
+
+    [Parameter, EditorRequired] public string ProductSlug { get; set; } = string.Empty;
+
+    private int tab;
+    private int sent;
+    private List<Policy> policies = CreatePolicies();
+
+    // Fictional underwriter statements: Pwani General short-pays to show reconciliation.
+    private static readonly Dictionary<string, decimal> Shortfall = new() { ["Pwani General"] = 2450m };
+
+    private decimal Expected => policies.Where(p => p.Status == "Renewed").Sum(p => p.Premium * p.CommissionRate);
+
+    private decimal Received => policies.Where(p => p.Status == "Renewed").GroupBy(p => p.Underwriter).Sum(g => ReceivedFor(g.Key, g.Sum(p => p.Premium * p.CommissionRate)));
+
+    private static decimal ReceivedFor(string underwriter, decimal expected) => Math.Max(0, expected - Shortfall.GetValueOrDefault(underwriter));
+
+    private static List<Policy> CreatePolicies() =>
+    [
+        new("Kevin Mwangi", "Motor comprehensive · KDA 123X", "Simba Insurance", 4, 48000m, 0.10m, "Due"),
+        new("Faith Njoroge", "Medical · family", "Pwani General", 9, 86000m, 0.075m, "Due"),
+        new("Juma Hardware Ltd", "Fire & burglary", "Mlima Assurance", 15, 32000m, 0.15m, "Due"),
+        new("Agnes Wairimu", "Motor TPO · KCB 774Q", "Simba Insurance", 21, 7500m, 0.10m, "Renewed"),
+        new("Samuel Kiptoo", "Last expense", "Mlima Assurance", 27, 12000m, 0.20m, "Due")
+    ];
+
+    private static string? StatusClass(string status) => status switch
+    {
+        "Renewed" => "good",
+        "Reminded" => "info",
+        _ => "warn"
+    };
+
+    private void SendReminders()
+    {
+        foreach (var policy in policies.Where(p => p.Status == "Due"))
+        {
+            policy.Status = "Reminded";
+            sent++;
+        }
+    }
+
+    private void Reset()
+    {
+        tab = 0;
+        sent = 0;
+        policies = CreatePolicies();
+    }
+}

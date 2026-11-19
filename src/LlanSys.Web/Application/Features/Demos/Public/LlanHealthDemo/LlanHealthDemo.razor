@@ -1,0 +1,112 @@
+@using LlanSys.Web.Application.Features.Demos.Public.Common
+
+<DemoFrame Title="LlanHealth · Patient flow" ProductSlug="@ProductSlug" OnReset="Reset">
+    <div class="demo-cols" style="grid-template-columns:1fr 3fr">
+        <div class="demo-card">
+            <h4>Register patient</h4>
+            <label class="demo-field">Name <input class="demo-input" @bind="newName" /></label>
+            <label class="demo-field">Payment
+                <select class="demo-input" @bind="newPayer">
+                    <option>Cash</option>
+                    <option>SHA</option>
+                    <option>Insurance</option>
+                </select>
+            </label>
+            <button class="btn btn-primary btn-sm" disabled="@string.IsNullOrWhiteSpace(newName)" @onclick="Register">Add to triage</button>
+            <p class="muted small" style="margin-top:10px">Move patients through each stage. Every step writes to one shared record.</p>
+        </div>
+
+        <div class="kanban">
+            @foreach (var stage in Stages)
+            {
+                <div class="kanban-col">
+                    <h4>@stage (@patients.Count(p => p.Stage == stage))</h4>
+                    @foreach (var patient in patients.Where(p => p.Stage == stage))
+                    {
+                        <div class="kanban-card">
+                            <strong>@patient.Name</strong> <span class="pill @(patient.Payer == "Cash" ? null : "info")">@patient.Payer</span>
+                            <div class="muted small">@patient.Number · @patient.Note</div>
+                            @if (stage != Stages[^1])
+                            {
+                                <button class="btn btn-sm btn-secondary" @onclick="() => Advance(patient)">@NextAction(stage) →</button>
+                            }
+                            else if (patient.Bill > 0)
+                            {
+                                <div class="small">Bill @DemoFormat.Kes(patient.Bill) @(patient.Payer == "SHA" ? "· claim prepared" : null)</div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</DemoFrame>
+
+@code {
+    private sealed class Patient(string name, string number, string payer, string stage, string note)
+    {
+        public string Name { get; } = name;
+        public string Number { get; } = number;
+        public string Payer { get; } = payer;
+        public string Stage { get; set; } = stage;
+        public string Note { get; set; } = note;
+        public decimal Bill { get; set; }
+    }
+
+    private static readonly string[] Stages = ["Triage", "Consultation", "Lab", "Pharmacy", "Billing & exit"];
+
+    [Parameter, EditorRequired] public string ProductSlug { get; set; } = string.Empty;
+
+    private List<Patient> patients = CreatePatients();
+    private string newName = string.Empty;
+    private string newPayer = "Cash";
+    private int nextNumber = 1045;
+
+    private static List<Patient> CreatePatients() =>
+    [
+        new("Mary Akinyi", "OP-1041", "SHA", "Triage", "Waiting for vitals"),
+        new("John Mutiso", "OP-1042", "Cash", "Consultation", "BP 150/95, temp 37.1"),
+        new("Amina Hassan", "OP-1043", "Insurance", "Lab", "Malaria RDT, FBC ordered"),
+        new("Daniel Kibet", "OP-1044", "Cash", "Pharmacy", "Rx: Amoxicillin 500mg")
+    ];
+
+    private static string NextAction(string stage) => stage switch
+    {
+        "Triage" => "Record vitals",
+        "Consultation" => "Order lab",
+        "Lab" => "Post results",
+        _ => "Dispense"
+    };
+
+    private void Advance(Patient patient)
+    {
+        var index = Array.IndexOf(Stages, patient.Stage);
+        patient.Stage = Stages[index + 1];
+        patient.Note = patient.Stage switch
+        {
+            "Consultation" => "Vitals recorded: BP 120/80, temp 36.8",
+            "Lab" => "FBC ordered",
+            "Pharmacy" => "Results posted · Rx: Paracetamol 1g",
+            _ => "Dispensed"
+        };
+
+        if (patient.Stage == Stages[^1])
+        {
+            patient.Bill = 1500m + (index * 350m);
+        }
+    }
+
+    private void Register()
+    {
+        patients.Add(new Patient(newName.Trim(), $"OP-{nextNumber++}", newPayer, "Triage", "Waiting for vitals"));
+        newName = string.Empty;
+    }
+
+    private void Reset()
+    {
+        patients = CreatePatients();
+        newName = string.Empty;
+        newPayer = "Cash";
+        nextNumber = 1045;
+    }
+}

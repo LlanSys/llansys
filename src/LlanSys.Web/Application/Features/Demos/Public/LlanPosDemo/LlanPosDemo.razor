@@ -1,0 +1,209 @@
+@using LlanSys.Web.Application.Features.Demos.Public.Common
+
+<DemoFrame Title="LlanPOS · Till 1" ProductSlug="@ProductSlug" OnReset="Reset">
+    <div class="demo-tabs">
+        <button class="@(!showReport ? "active" : null)" @onclick="() => showReport = false">Sell</button>
+        <button class="@(showReport ? "active" : null)" @onclick="() => showReport = true">Today's report</button>
+    </div>
+
+    @if (!showReport)
+    {
+        <div class="demo-cols">
+            <div>
+                <div class="tile-grid">
+                    @foreach (var item in stock)
+                    {
+                        <button class="tile" disabled="@(item.Quantity == 0)" @onclick="() => Add(item)">
+                            <strong>@item.Name</strong>
+                            <span>@DemoFormat.Kes(item.Price) · @(item.Quantity == 0 ? "Out of stock" : $"{item.Quantity} left")</span>
+                            @if (item.Quantity is > 0 and <= 3)
+                            {
+                                <span class="pill warn">Low</span>
+                            }
+                        </button>
+                    }
+                </div>
+            </div>
+            <div class="demo-card">
+                @if (receipt is not null)
+                {
+                    <div class="receipt">
+                        <strong>DUKA LA MFANO</strong><br />
+                        Receipt #@receipt.Number · eTIMS ✓<br />
+                        ----------------------------<br />
+                        @foreach (var line in receipt.Lines)
+                        {
+                            @($"{line.Qty} x {line.Name}") <span style="float:right">@DemoFormat.Kes(line.Total)</span><br />
+                        }
+                        ----------------------------<br />
+                        TOTAL <span style="float:right">@DemoFormat.Kes(receipt.Total)</span><br />
+                        Paid by @receipt.Method
+                    </div>
+                    <div class="actions" style="margin-bottom:0"><button class="btn btn-primary btn-sm" @onclick="() => receipt = null">Next customer</button></div>
+                }
+                else
+                {
+                    <h4>Cart</h4>
+                    @if (cart.Count == 0)
+                    {
+                        <p class="muted small">Tap items to add them.</p>
+                    }
+                    <ul class="demo-list">
+                        @foreach (var line in cart)
+                        {
+                            <li>
+                                <span>@line.Qty × @line.Name</span>
+                                <span>@DemoFormat.Kes(line.Total) <button class="link" aria-label="Remove @line.Name" @onclick="() => Remove(line)">✕</button></span>
+                            </li>
+                        }
+                    </ul>
+                    <div class="total-row"><span>Total</span><span>@DemoFormat.Kes(CartTotal)</span></div>
+                    @if (paying)
+                    {
+                        <p class="notice">📱 STK push sent to 0712 ••• 345. Waiting for customer PIN…</p>
+                    }
+                    else
+                    {
+                        <div class="actions" style="margin-bottom:0">
+                            <button class="btn btn-primary btn-sm" disabled="@(cart.Count == 0)" @onclick='() => PayAsync("M-Pesa")'>M-Pesa</button>
+                            <button class="btn btn-secondary btn-sm" disabled="@(cart.Count == 0)" @onclick='() => PayAsync("Cash")'>Cash</button>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="stats">
+            <div><span>@DemoFormat.Kes(sales.Sum(s => s.Total))</span>Sales today</div>
+            <div><span>@sales.Count</span>Transactions</div>
+            <div><span>@DemoFormat.Kes(sales.Sum(s => s.Profit))</span>Gross profit</div>
+            <div><span>@stock.Count(s => s.Quantity <= 3)</span>Items to reorder</div>
+        </div>
+        <div class="demo-card">
+            <h4>By payment method</h4>
+            <ul class="demo-list">
+                @foreach (var group in sales.GroupBy(s => s.Method))
+                {
+                    <li><span>@group.Key</span><span>@DemoFormat.Kes(group.Sum(s => s.Total))</span></li>
+                }
+            </ul>
+        </div>
+    }
+</DemoFrame>
+
+@code {
+    private sealed class StockItem(string name, decimal price, decimal cost, int quantity)
+    {
+        public string Name { get; } = name;
+        public decimal Price { get; } = price;
+        public decimal Cost { get; } = cost;
+        public int Quantity { get; set; } = quantity;
+    }
+
+    private sealed class CartLine(StockItem item)
+    {
+        public StockItem Item { get; } = item;
+        public string Name => Item.Name;
+        public int Qty { get; set; } = 1;
+        public decimal Total => Qty * Item.Price;
+    }
+
+    private sealed record ReceiptLine(string Name, int Qty, decimal Total);
+
+    private sealed record Sale(int Number, IReadOnlyList<ReceiptLine> Lines, decimal Total, decimal Profit, string Method);
+
+    [Parameter, EditorRequired] public string ProductSlug { get; set; } = string.Empty;
+
+    private List<StockItem> stock = CreateStock();
+    private List<CartLine> cart = [];
+    private List<Sale> sales = CreateHistory();
+    private Sale? receipt;
+    private bool paying;
+    private bool showReport;
+    private int runId;
+
+    private decimal CartTotal => cart.Sum(l => l.Total);
+
+    private static List<StockItem> CreateStock() =>
+    [
+        new("Unga 2kg", 210m, 180m, 24),
+        new("Sugar 1kg", 180m, 150m, 3),
+        new("Milk 500ml", 65m, 52m, 40),
+        new("Bread 400g", 70m, 58m, 12),
+        new("Cooking oil 1L", 390m, 335m, 8),
+        new("Soap bar", 120m, 95m, 2),
+        new("Airtime 100", 100m, 95m, 99),
+        new("Eggs (tray)", 450m, 390m, 5)
+    ];
+
+    private static List<Sale> CreateHistory() =>
+    [
+        new(1, [], 2340m, 310m, "M-Pesa"),
+        new(2, [], 860m, 120m, "Cash"),
+        new(3, [], 4120m, 590m, "M-Pesa")
+    ];
+
+    private void Add(StockItem item)
+    {
+        var line = cart.FirstOrDefault(l => l.Item == item);
+        var inCart = line?.Qty ?? 0;
+        if (inCart >= item.Quantity)
+        {
+            return;
+        }
+
+        if (line is null)
+        {
+            cart.Add(new CartLine(item));
+        }
+        else
+        {
+            line.Qty++;
+        }
+    }
+
+    private void Remove(CartLine line) => cart.Remove(line);
+
+    private async Task PayAsync(string method)
+    {
+        var current = runId;
+        if (method == "M-Pesa")
+        {
+            paying = true;
+            await Task.Delay(1500);
+            if (current != runId)
+            {
+                return;
+            }
+        }
+
+        foreach (var line in cart)
+        {
+            line.Item.Quantity -= line.Qty;
+        }
+
+        var sale = new Sale(
+            sales.Count + 1,
+            [.. cart.Select(l => new ReceiptLine(l.Name, l.Qty, l.Total))],
+            CartTotal,
+            cart.Sum(l => l.Qty * (l.Item.Price - l.Item.Cost)),
+            method);
+        sales.Add(sale);
+        receipt = sale;
+        cart = [];
+        paying = false;
+    }
+
+    private void Reset()
+    {
+        runId++;
+        stock = CreateStock();
+        cart = [];
+        sales = CreateHistory();
+        receipt = null;
+        paying = false;
+        showReport = false;
+    }
+}

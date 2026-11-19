@@ -1,0 +1,50 @@
+@page "/admin/products"
+@layout AdminLayout
+@attribute [Authorize(Policy = StaffPolicies.ManageContent)]
+@using LlanSys.Web.Domain.Shared
+@using LlanSys.Web.Infrastructure.Features.Identity
+@using LlanSys.Web.Persistence.DataContext
+@using Microsoft.EntityFrameworkCore
+@inject IDbContextFactory<ApplicationDBContext> ContextFactory
+
+<PageTitle>Products | LlanSys admin</PageTitle>
+
+<div class="admin-head">
+    <h1>Products</h1>
+    <a class="btn btn-primary btn-sm" href="admin/products/new">+ New product</a>
+</div>
+
+<div class="table-wrap">
+    <table class="admin-table">
+        <thead><tr><th>#</th><th>Product</th><th>Status</th><th>Publication</th><th>Demo</th><th>Trial</th><th>Updated</th></tr></thead>
+        <tbody>
+            @foreach (var p in rows)
+            {
+                <tr>
+                    <td>@p.DisplayOrder</td>
+                    <td><a href="admin/products/@p.Id"><strong>@p.Name</strong></a><br /><span class="muted small">/products/@p.Slug</span></td>
+                    <td><StatusBadge Status="p.Status" /></td>
+                    <td><span class="pill @(p.Publication == PublicationStatus.Published ? "good" : p.Publication == PublicationStatus.Draft ? "warn" : null)">@p.Publication</span></td>
+                    <td>@(p.DemoKey ?? "—")</td>
+                    <td>@(p.TrialEnabled ? "Yes" : "No")</td>
+                    <td class="small">@p.UpdatedAt.ToString("d MMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    private sealed record Row(Guid Id, string Slug, string Name, int DisplayOrder, LlanSys.Web.Domain.Features.Products.ProductStatus Status, PublicationStatus Publication, string? DemoKey, bool TrialEnabled, DateTimeOffset UpdatedAt);
+
+    private List<Row> rows = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await ContextFactory.CreateDbContextAsync();
+        rows = await db.Products.AsNoTracking()
+            .OrderBy(p => p.DisplayOrder)
+            .Select(p => new Row(p.Id, p.Slug, p.Name, p.DisplayOrder, p.Status, p.Publication, p.DemoKey, p.TrialEnabled, p.UpdatedAt))
+            .ToListAsync();
+    }
+}

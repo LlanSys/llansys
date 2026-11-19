@@ -1,0 +1,164 @@
+@page "/account/manage/2fa"
+@attribute [Authorize]
+@using System.Globalization
+@using LlanSys.Web.Infrastructure.Features.Identity
+@using Microsoft.AspNetCore.Identity
+@using QRCoder
+@inject UserManager<ApplicationUser> UserManager
+@inject SignInManager<ApplicationUser> SignInManager
+
+<SeoMetadata Title="Two-factor sign-in | LlanSys" Description="Set up two-factor sign-in." Robots="noindex, nofollow" />
+
+<section class="section">
+    <div class="container narrow" style="max-width:560px">
+        <h1>Two-factor sign-in</h1>
+
+        @if (recoveryCodes is not null)
+        {
+            <div class="success-panel">
+                <h2>Two-factor sign-in is on.</h2>
+                <p>Save these recovery codes somewhere safe, such as a password manager. Each works once if you lose your phone. <strong>They won't be shown again.</strong></p>
+                <div class="receipt" style="columns:2">
+                    @foreach (var recoveryCode in recoveryCodes)
+                    {
+                        <div>@recoveryCode</div>
+                    }
+                </div>
+                <div class="actions"><a class="btn btn-primary" href="admin" data-enhance-nav="false">Continue to admin</a></div>
+            </div>
+        }
+        else if (user is null)
+        {
+            <p class="muted">Loading…</p>
+        }
+        else if (enabled)
+        {
+            <p class="alert alert-ok">Two-factor sign-in is on for your account. You have @recoveryLeft recovery codes left.</p>
+            <form method="post" @formname="regenerate-codes" @onsubmit="RegenerateAsync">
+                <AntiforgeryToken />
+                <button type="submit" class="btn btn-secondary">Generate new recovery codes</button>
+                <p class="muted small">This invalidates your old codes.</p>
+            </form>
+            <p><a href="admin">Back to admin</a></p>
+        }
+        else
+        {
+            @if (Required)
+            {
+                <p class="alert alert-error">Staff accounts must use two-factor sign-in before using the admin area.</p>
+            }
+            <ol>
+                <li>Install an authenticator app, such as Microsoft Authenticator, Google Authenticator or 1Password.</li>
+                <li>
+                    Scan this QR code, or enter the key manually.
+                    @if (qrDataUri is not null)
+                    {
+                        <div style="margin:12px 0"><img src="@qrDataUri" width="200" height="200" alt="QR code for your authenticator app" /></div>
+                    }
+                    <div class="receipt" aria-label="Manual setup key">@FormattedKey</div>
+                </li>
+                <li>Enter the 6-digit code the app shows.</li>
+            </ol>
+            <EditForm Model="Input" FormName="verify-2fa" OnValidSubmit="VerifyAsync" class="form">
+                <DataAnnotationsValidator />
+                @if (error is not null)
+                {
+                    <p class="form-error" role="alert">@error</p>
+                }
+                <label>Verification code <InputText @bind-Value="Input.Code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" /></label>
+                <ValidationMessage For="() => Input.Code" />
+                <button type="submit" class="btn btn-primary">Turn on two-factor sign-in</button>
+            </EditForm>
+        }
+    </div>
+</section>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "verify-2fa")] private CodeInput Input { get; set; } = new();
+
+    [SupplyParameterFromQuery(Name = "required")] private bool Required { get; set; }
+
+    private ApplicationUser? user;
+    private bool enabled;
+    private int recoveryLeft;
+    private string? sharedKey;
+    private string? qrDataUri;
+    private string? error;
+    private IEnumerable<string>? recoveryCodes;
+
+    // The component renders once while the key is still loading, so tolerate a null key.
+    private string FormattedKey => sharedKey is null
+        ? string.Empty
+        : string.Join(' ', Enumerable.Range(0, (sharedKey.Length + 3) / 4)
+            .Select(i => sharedKey.Substring(i * 4, Math.Min(4, sharedKey.Length - i * 4)))).ToLowerInvariant();
+
+    protected override async Task OnInitializedAsync()
+    {
+        user = await UserManager.GetUserAsync(HttpContext.User)
+            ?? throw new InvalidOperationException("Signed-in user not found.");
+        enabled = await UserManager.GetTwoFactorEnabledAsync(user);
+        recoveryLeft = await UserManager.CountRecoveryCodesAsync(user);
+
+        if (!enabled)
+        {
+            await LoadSharedKeyAsync();
+        }
+    }
+
+    private async Task LoadSharedKeyAsync()
+    {
+        sharedKey = await UserManager.GetAuthenticatorKeyAsync(user!);
+        if (string.IsNullOrEmpty(sharedKey))
+        {
+            await UserManager.ResetAuthenticatorKeyAsync(user!);
+            sharedKey = await UserManager.GetAuthenticatorKeyAsync(user!);
+        }
+
+        var email = await UserManager.GetEmailAsync(user!);
+        var uri = string.Format(
+            CultureInfo.InvariantCulture,
+            "otpauth://totp/{0}:{1}?secret={2}&issuer={0}&digits=6",
+            Uri.EscapeDataString("LlanSys"),
+            Uri.EscapeDataString(email!),
+            sharedKey);
+
+        using var generator = new QRCodeGenerator();
+        using var data = generator.CreateQrCode(uri, QRCodeGenerator.ECCLevel.Q);
+        var png = new PngByteQRCode(data).GetGraphic(5);
+        qrDataUri = "data:image/png;base64," + Convert.ToBase64String(png);
+    }
+
+    private async Task VerifyAsync()
+    {
+        var code = Input.Code.Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal);
+        var valid = await UserManager.VerifyTwoFactorTokenAsync(user!, UserManager.Options.Tokens.AuthenticatorTokenProvider, code);
+
+        if (!valid)
+        {
+            error = "That code didn't match. Check your phone's clock is correct and try the newest code.";
+            await LoadSharedKeyAsync();
+            return;
+        }
+
+        await UserManager.SetTwoFactorEnabledAsync(user!, true);
+        recoveryCodes = await UserManager.GenerateNewTwoFactorRecoveryCodesAsync(user!, 10);
+
+        // Enabling 2FA changes the security stamp; refresh the cookie so this session stays valid.
+        await SignInManager.RefreshSignInAsync(user!);
+        enabled = true;
+    }
+
+    private async Task RegenerateAsync()
+    {
+        recoveryCodes = await UserManager.GenerateNewTwoFactorRecoveryCodesAsync(user!, 10);
+    }
+
+    private sealed class CodeInput
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter the code from your app.")]
+        [System.ComponentModel.DataAnnotations.RegularExpression(@"^[0-9 \-]{6,7}$", ErrorMessage = "Enter the 6-digit code.")]
+        public string Code { get; set; } = string.Empty;
+    }
+}

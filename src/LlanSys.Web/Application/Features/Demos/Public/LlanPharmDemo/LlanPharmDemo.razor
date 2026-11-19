@@ -1,0 +1,146 @@
+@using LlanSys.Web.Application.Features.Demos.Public.Common
+
+<DemoFrame Title="LlanPharm · Dispensary" ProductSlug="@ProductSlug" OnReset="Reset">
+    <div class="demo-cols">
+        <div class="demo-card">
+            <h4>Stock by batch</h4>
+            <div class="table-wrap">
+                <table class="demo-table">
+                    <thead><tr><th>Item</th><th>Batch</th><th>Expiry</th><th>Qty</th></tr></thead>
+                    <tbody>
+                        @foreach (var batch in batches.OrderBy(b => b.Drug).ThenBy(b => b.ExpiresInDays))
+                        {
+                            <tr>
+                                <td>@batch.Drug</td>
+                                <td>@batch.Number</td>
+                                <td><span class="pill @(batch.ExpiresInDays <= 30 ? "bad" : batch.ExpiresInDays <= 90 ? "warn" : null)">@batch.ExpiresInDays d</span></td>
+                                <td>@batch.Quantity</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="notice">⚠ @batches.Count(b => b.ExpiresInDays <= 90 && b.Quantity > 0) batches expire within 90 days, worth @DemoFormat.Kes(batches.Where(b => b.ExpiresInDays <= 90).Sum(b => b.Quantity * Price(b.Drug))). Dispensed first automatically (FEFO).</p>
+        </div>
+
+        <div class="demo-card">
+            <h4>Prescription · Dr. Wafula</h4>
+            <ul class="demo-list">
+                @foreach (var line in prescription)
+                {
+                    <li>
+                        <span><strong>@line.Drug</strong><br /><span class="muted small">@line.Dosage · qty @line.Quantity</span></span>
+                        <span class="pill @(line.Dispensed ? "good" : Available(line.Drug) >= line.Quantity ? null : "bad")">
+                            @(line.Dispensed ? "Dispensed" : Available(line.Drug) >= line.Quantity ? "In stock" : "Insufficient")
+                        </span>
+                    </li>
+                }
+            </ul>
+            @if (!prescription.All(l => l.Dispensed))
+            {
+                <div class="actions" style="margin-bottom:0"><button class="btn btn-primary btn-sm" @onclick="Dispense">Dispense & print labels</button></div>
+            }
+            @if (log.Count > 0)
+            {
+                <div class="receipt" style="margin-top:12px">
+                    @foreach (var entry in log)
+                    {
+                        @entry<br />
+                    }
+                </div>
+            }
+
+            <h4 style="margin-top:16px">Reorder suggestions</h4>
+            <ul class="demo-list">
+                @foreach (var drug in batches.Select(b => b.Drug).Distinct().Where(d => Available(d) < Reorder(d)))
+                {
+                    <li><span>@drug</span><span class="small">@Available(drug) left · order @(Reorder(drug) * 2 - Available(drug))</span></li>
+                }
+            </ul>
+        </div>
+    </div>
+</DemoFrame>
+
+@code {
+    private sealed class Batch(string drug, string number, int expiresInDays, int quantity)
+    {
+        public string Drug { get; } = drug;
+        public string Number { get; } = number;
+        public int ExpiresInDays { get; } = expiresInDays;
+        public int Quantity { get; set; } = quantity;
+    }
+
+    private sealed class RxLine(string drug, string dosage, int quantity)
+    {
+        public string Drug { get; } = drug;
+        public string Dosage { get; } = dosage;
+        public int Quantity { get; } = quantity;
+        public bool Dispensed { get; set; }
+    }
+
+    private static readonly Dictionary<string, (decimal Price, int Reorder)> Catalogue = new()
+    {
+        ["Amoxicillin 500mg"] = (15m, 60),
+        ["Paracetamol 500mg"] = (2m, 200),
+        ["Metformin 500mg"] = (8m, 90),
+        ["ORS sachet"] = (25m, 30)
+    };
+
+    [Parameter, EditorRequired] public string ProductSlug { get; set; } = string.Empty;
+
+    private List<Batch> batches = CreateBatches();
+    private List<RxLine> prescription = CreatePrescription();
+    private readonly List<string> log = [];
+
+    private static List<Batch> CreateBatches() =>
+    [
+        new("Amoxicillin 500mg", "AMX-2311", 21, 30),
+        new("Amoxicillin 500mg", "AMX-2402", 240, 60),
+        new("Paracetamol 500mg", "PCM-2408", 310, 400),
+        new("Metformin 500mg", "MET-2310", 75, 40),
+        new("ORS sachet", "ORS-2405", 400, 18)
+    ];
+
+    private static List<RxLine> CreatePrescription() =>
+    [
+        new("Amoxicillin 500mg", "1 cap 3× daily for 7 days", 21),
+        new("Paracetamol 500mg", "2 tabs 3× daily for 3 days", 18),
+        new("ORS sachet", "1 sachet after each loose stool", 6)
+    ];
+
+    private static decimal Price(string drug) => Catalogue[drug].Price;
+
+    private static int Reorder(string drug) => Catalogue[drug].Reorder;
+
+    private int Available(string drug) => batches.Where(b => b.Drug == drug).Sum(b => b.Quantity);
+
+    private void Dispense()
+    {
+        foreach (var line in prescription.Where(l => !l.Dispensed && Available(l.Drug) >= l.Quantity))
+        {
+            var remaining = line.Quantity;
+            foreach (var batch in batches.Where(b => b.Drug == line.Drug && b.Quantity > 0).OrderBy(b => b.ExpiresInDays))
+            {
+                var take = Math.Min(remaining, batch.Quantity);
+                batch.Quantity -= take;
+                remaining -= take;
+                log.Add($"{line.Drug} × {take} from {batch.Number}");
+                if (remaining == 0)
+                {
+                    break;
+                }
+            }
+
+            line.Dispensed = true;
+        }
+
+        log.Add($"Total: {DemoFormat.Kes(prescription.Where(l => l.Dispensed).Sum(l => l.Quantity * Price(l.Drug)))}");
+    }
+
+    private void Reset()
+    {
+        batches = CreateBatches();
+        prescription = CreatePrescription();
+        log.Clear();
+    }
+}

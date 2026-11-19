@@ -1,0 +1,219 @@
+@using LlanSys.Web.Application.Features.Demos.Public.Common
+
+<DemoFrame Title="LlanPay · Collect & Payouts" ProductSlug="@ProductSlug" OnReset="Reset">
+    <div class="demo-tabs" role="tablist">
+        <button class="@(tab == 0 ? "active" : null)" @onclick="() => tab = 0">Collections</button>
+        <button class="@(tab == 1 ? "active" : null)" @onclick="() => tab = 1">Bulk payouts</button>
+    </div>
+
+    @if (tab == 0)
+    {
+        <div class="demo-cols-3" style="margin-bottom:16px">
+            <div class="stats" style="margin:0"><div><span>@DemoFormat.Kes(invoices.Where(i => i.Paid).Sum(i => i.Amount))</span>Collected</div></div>
+            <div class="stats" style="margin:0"><div><span>@DemoFormat.Kes(invoices.Where(i => !i.Paid).Sum(i => i.Amount))</span>Outstanding</div></div>
+            <div class="stats" style="margin:0"><div><span>@payments.Count(p => p.InvoiceNo is null)</span>Needs attention</div></div>
+        </div>
+        <div class="demo-cols">
+            <div class="demo-card">
+                <h4>Invoices</h4>
+                <ul class="demo-list">
+                    @foreach (var invoice in invoices)
+                    {
+                        <li>
+                            <span><strong>@invoice.Number</strong> · @invoice.Customer</span>
+                            <span>@DemoFormat.Kes(invoice.Amount) <span class="pill @(invoice.Paid ? "good" : "warn")">@(invoice.Paid ? "Paid" : "Unpaid")</span></span>
+                        </li>
+                    }
+                </ul>
+            </div>
+            <div class="demo-card">
+                <h4>Incoming payments</h4>
+                @if (payments.Count == 0)
+                {
+                    <p class="muted small">No payments yet today.</p>
+                }
+                <ul class="demo-list">
+                    @foreach (var payment in payments)
+                    {
+                        <li>
+                            <span>
+                                <span class="pill info">@payment.Channel</span> @payment.Payer<br />
+                                <span class="muted small">Ref: @payment.Reference · @DemoFormat.Kes(payment.Amount)</span>
+                            </span>
+                            @if (payment.InvoiceNo is { } number)
+                            {
+                                <span class="pill good">→ @number</span>
+                            }
+                            else
+                            {
+                                <select class="demo-input" style="width:auto" aria-label="Match payment @payment.Reference" @onchange="e => Match(payment, e.Value?.ToString())">
+                                    <option value="">Match…</option>
+                                    @foreach (var open in invoices.Where(i => !i.Paid))
+                                    {
+                                        <option value="@open.Number">@open.Number</option>
+                                    }
+                                </select>
+                            }
+                        </li>
+                    }
+                </ul>
+                <div class="actions" style="margin-bottom:0">
+                    <button class="btn btn-primary btn-sm" disabled="@(simulating || payments.Count > 0)" @onclick="SimulateAsync">@(simulating ? "Receiving…" : "Simulate today's payments")</button>
+                </div>
+            </div>
+        </div>
+        <p class="notice">LlanPay matches payments to invoices by account reference and amount. Anything it can't match safely is left for you to confirm.</p>
+    }
+    else
+    {
+        <div class="demo-card">
+            <h4>Batch: Casual workers · week 46</h4>
+            <ul class="demo-list">
+                @foreach (var payee in payees)
+                {
+                    <li>
+                        <span><strong>@payee.Name</strong> · @payee.Phone</span>
+                        <span>@DemoFormat.Kes(payee.Amount) <span class="pill @(payoutStage == 3 ? "good" : null)">@PayoutLabel</span></span>
+                    </li>
+                }
+            </ul>
+            <div class="total-row"><span>Total (@payees.Length payees)</span><span>@DemoFormat.Kes(payees.Sum(p => p.Amount))</span></div>
+            <div class="actions" style="margin-bottom:0">
+                @switch (payoutStage)
+                {
+                    case 0:
+                        <button class="btn btn-primary btn-sm" @onclick="() => payoutStage = 1">Submit for approval (maker)</button>
+                        break;
+                    case 1:
+                        <button class="btn btn-primary btn-sm" @onclick="SendPayoutsAsync">Approve & send (checker)</button>
+                        break;
+                    case 2:
+                        <span class="muted">Sending to M-Pesa…</span>
+                        break;
+                    default:
+                        <span class="ok">✓ All @payees.Length payouts delivered. Receipts sent by SMS.</span>
+                        break;
+                }
+            </div>
+        </div>
+    }
+</DemoFrame>
+
+@code {
+    private sealed class Invoice(string number, string customer, decimal amount)
+    {
+        public string Number { get; } = number;
+        public string Customer { get; } = customer;
+        public decimal Amount { get; } = amount;
+        public bool Paid { get; set; }
+    }
+
+    private sealed class Payment(string channel, string payer, string reference, decimal amount)
+    {
+        public string Channel { get; } = channel;
+        public string Payer { get; } = payer;
+        public string Reference { get; } = reference;
+        public decimal Amount { get; } = amount;
+        public string? InvoiceNo { get; set; }
+    }
+
+    private sealed record Payee(string Name, string Phone, decimal Amount);
+
+    [Parameter, EditorRequired] public string ProductSlug { get; set; } = string.Empty;
+
+    private int tab;
+    private bool simulating;
+    private int payoutStage;
+    private int runId;
+    private List<Invoice> invoices = CreateInvoices();
+    private List<Payment> payments = [];
+
+    private static readonly Payee[] payees =
+    [
+        new("Joseph Kamau", "0712 ••• 401", 3500m),
+        new("Mercy Atieno", "0722 ••• 118", 3500m),
+        new("Peter Wekesa", "0701 ••• 932", 4200m),
+        new("Grace Chebet", "0790 ••• 245", 2800m)
+    ];
+
+    private string PayoutLabel => payoutStage switch
+    {
+        0 => "Draft",
+        1 => "Awaiting approval",
+        2 => "Sending",
+        _ => "Paid"
+    };
+
+    private static List<Invoice> CreateInvoices() =>
+    [
+        new("INV-1041", "Mama Njeri Supplies", 12500m),
+        new("INV-1042", "Baraka Hardware", 8400m),
+        new("INV-1043", "Sunrise Academy", 45000m),
+        new("INV-1044", "Kilimo Agrovet", 6150m)
+    ];
+
+    private async Task SimulateAsync()
+    {
+        var current = ++runId;
+        simulating = true;
+        Payment[] incoming =
+        [
+            new("M-Pesa", "BARAKA HW LTD", "INV-1042", 8400m),
+            new("Bank", "SUNRISE ACADEMY", "INV-1043", 45000m),
+            new("M-Pesa", "JANE NJERI", "MAMA NJERI", 12500m),
+            new("Card", "KILIMO AGROVET", "INV-1044", 6150m)
+        ];
+
+        foreach (var payment in incoming)
+        {
+            await Task.Delay(600);
+            if (current != runId)
+            {
+                return;
+            }
+
+            var match = invoices.FirstOrDefault(i => !i.Paid && i.Number == payment.Reference && i.Amount == payment.Amount);
+            if (match is not null)
+            {
+                match.Paid = true;
+                payment.InvoiceNo = match.Number;
+            }
+
+            payments.Insert(0, payment);
+            StateHasChanged();
+        }
+
+        simulating = false;
+    }
+
+    private void Match(Payment payment, string? invoiceNumber)
+    {
+        var invoice = invoices.FirstOrDefault(i => i.Number == invoiceNumber && !i.Paid);
+        if (invoice is not null)
+        {
+            invoice.Paid = true;
+            payment.InvoiceNo = invoice.Number;
+        }
+    }
+
+    private async Task SendPayoutsAsync()
+    {
+        var current = runId;
+        payoutStage = 2;
+        await Task.Delay(1200);
+        if (current == runId)
+        {
+            payoutStage = 3;
+        }
+    }
+
+    private void Reset()
+    {
+        runId++;
+        tab = 0;
+        simulating = false;
+        payoutStage = 0;
+        invoices = CreateInvoices();
+        payments = [];
+    }
+}

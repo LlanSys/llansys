@@ -1,0 +1,38 @@
+@inherits LayoutComponentBase
+@using LlanSys.Web.Infrastructure.Features.Identity
+
+<div class="admin-shell">
+    <aside class="admin-nav">
+        <a class="brand" href="admin">Llan<span>Sys</span> <small>admin</small></a>
+        <nav aria-label="Admin">
+            <NavLink href="admin" Match="NavLinkMatch.All">Dashboard</NavLink>
+            <AuthorizeView Policy="@StaffPolicies.ManageContent">
+                <NavLink href="admin/products">Products</NavLink>
+            </AuthorizeView>
+            <AuthorizeView Policy="@StaffPolicies.ManageLeads">
+                <NavLink href="admin/trials">Trial requests</NavLink>
+            </AuthorizeView>
+            <a href="" target="_blank">View site ↗</a>
+        </nav>
+        <AuthorizeView>
+            <div class="admin-user">
+                <span class="small">@context.User.Identity?.Name</span>
+                <a class="small" href="account/manage/2fa" style="color:#93c5fd">Two-factor settings</a>
+                <form method="post" action="account/logout">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="returnUrl" value="/" />
+                    <button type="submit" class="link">Sign out</button>
+                </form>
+            </div>
+        </AuthorizeView>
+    </aside>
+    <main class="admin-main" id="main">
+        @Body
+    </main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>

@@ -1,0 +1,22 @@
+<div class="demo-frame">
+    <div class="demo-bar">
+        <span class="demo-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="demo-title">@Title</span>
+        <span class="demo-sample">Sample data · nothing is saved</span>
+        <button type="button" class="demo-reset" @onclick="OnReset">Reset demo</button>
+    </div>
+    <div class="demo-body">
+        @ChildContent
+    </div>
+    <div class="demo-footer">
+        <span>Like what you see?</span>
+        <a class="btn btn-primary btn-sm" href="trial/@ProductSlug">Start a free trial</a>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string ProductSlug { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public EventCallback OnReset { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

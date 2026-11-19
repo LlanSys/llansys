@@ -1,0 +1,21 @@
+@using LlanSys.Web.Application.Features.Products.Public.GetProducts
+
+<div class="product-grid">
+    @foreach (var product in Products)
+    {
+        <a class="product-card" href="products/@product.Slug" style="--accent:@product.AccentColor">
+            <span class="product-icon" aria-hidden="true">@product.Name[4..5]</span>
+            <span class="product-card-head">
+                <span class="product-name">@product.Name</span>
+                <StatusBadge Status="product.Status" />
+            </span>
+            <span class="product-tagline">@product.Tagline</span>
+            <span class="product-summary">@product.Summary</span>
+            <span class="product-link">@(product.HasDemo ? "Explore & try the demo" : "Learn more") →</span>
+        </a>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ProductCard> Products { get; set; } = [];
+}

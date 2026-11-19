@@ -1,0 +1,161 @@
+@using LlanSys.Web.Application.Features.Demos.Public.Common
+
+<DemoFrame Title="LlanSacco · Back office" ProductSlug="@ProductSlug" OnReset="Reset">
+    <div class="demo-cols">
+        <div>
+            <div class="demo-card" style="margin-bottom:12px">
+                <h4>Members</h4>
+                <ul class="demo-list">
+                    @foreach (var member in members)
+                    {
+                        <li style="cursor:pointer;@(member == selected ? "border-color:var(--accent)" : null)" @onclick="() => Select(member)">
+                            <span><strong>@member.Name</strong><br /><span class="muted small">@member.Number</span></span>
+                            <span class="small">Savings @DemoFormat.Kes(member.Savings)</span>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+
+        <div class="demo-card">
+            <h4>@selected.Name · @selected.Number</h4>
+            <div class="stats" style="grid-template-columns:1fr 1fr">
+                <div><span>@DemoFormat.Kes(selected.Savings)</span>Deposits</div>
+                <div><span>@DemoFormat.Kes(selected.LoanBalance)</span>Loan balance</div>
+            </div>
+
+            <label class="demo-field">Post M-Pesa deposit (KES)
+                <span style="display:flex;gap:8px">
+                    <input class="demo-input" type="number" min="100" step="100" @bind="deposit" />
+                    <button class="btn btn-secondary btn-sm" @onclick="Deposit">Post</button>
+                </span>
+            </label>
+
+            <h4 style="margin-top:12px">Loan application</h4>
+            <label class="demo-field">Amount (KES) <input class="demo-input" type="number" min="1000" step="1000" @bind="loanAmount" /></label>
+            <label class="demo-field">Period (months)
+                <select class="demo-input" @bind="months">
+                    @foreach (var m in new[] { 6, 12, 24, 36 })
+                    {
+                        <option value="@m">@m</option>
+                    }
+                </select>
+            </label>
+
+            @{
+                var limit = selected.Savings * 3 - selected.LoanBalance;
+                var eligible = loanAmount > 0 && loanAmount <= limit;
+            }
+            <p class="notice">
+                Limit (3× deposits less current loan): <strong>@DemoFormat.Kes(Math.Max(0, limit))</strong>
+                <span class="pill @(eligible ? "good" : "bad")">@(eligible ? "Eligible" : "Above limit")</span>
+            </p>
+
+            @if (eligible)
+            {
+                var schedule = Schedule(loanAmount, months);
+                <p class="small">Monthly instalment at 1% per month (reducing balance): <strong>@DemoFormat.Kes(schedule[0].Payment)</strong> · total interest @DemoFormat.Kes(schedule.Sum(s => s.Interest))</p>
+                <div class="table-wrap">
+                    <table class="demo-table">
+                        <thead><tr><th>Month</th><th>Principal</th><th>Interest</th><th>Balance</th></tr></thead>
+                        <tbody>
+                            @foreach (var row in schedule.Take(4))
+                            {
+                                <tr><td>@row.Month</td><td>@DemoFormat.Kes(row.Principal)</td><td>@DemoFormat.Kes(row.Interest)</td><td>@DemoFormat.Kes(row.Balance)</td></tr>
+                            }
+                            <tr><td colspan="4" class="muted small">… @(months - 4) more months</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="actions" style="margin-bottom:0">
+                    <button class="btn btn-primary btn-sm" @onclick="Disburse">Approve & disburse to M-Pesa</button>
+                </div>
+            }
+
+            @if (message is not null)
+            {
+                <p class="ok">@message</p>
+            }
+        </div>
+    </div>
+</DemoFrame>
+
+@code {
+    private sealed class Member(string name, string number, decimal savings, decimal loanBalance)
+    {
+        public string Name { get; } = name;
+        public string Number { get; } = number;
+        public decimal Savings { get; set; } = savings;
+        public decimal LoanBalance { get; set; } = loanBalance;
+    }
+
+    private sealed record ScheduleRow(int Month, decimal Payment, decimal Principal, decimal Interest, decimal Balance);
+
+    [Parameter, EditorRequired] public string ProductSlug { get; set; } = string.Empty;
+
+    private List<Member> members = CreateMembers();
+    private Member selected = null!;
+    private decimal deposit = 2000m;
+    private decimal loanAmount = 50000m;
+    private int months = 12;
+    private string? message;
+
+    protected override void OnInitialized() => selected = members[0];
+
+    private static List<Member> CreateMembers() =>
+    [
+        new("Wanjiku Kariuki", "MBR-00231", 48000m, 0m),
+        new("Otieno Ochieng", "MBR-00187", 125000m, 210000m),
+        new("Halima Abdi", "MBR-00412", 9000m, 0m)
+    ];
+
+    private void Select(Member member)
+    {
+        selected = member;
+        message = null;
+    }
+
+    private void Deposit()
+    {
+        if (deposit > 0)
+        {
+            selected.Savings += deposit;
+            message = $"{DemoFormat.Kes(deposit)} posted. SMS receipt sent to member.";
+        }
+    }
+
+    private void Disburse()
+    {
+        selected.LoanBalance += loanAmount;
+        message = $"{DemoFormat.Kes(loanAmount)} disbursed to {selected.Name}'s M-Pesa. Guarantor notifications sent.";
+    }
+
+    private static List<ScheduleRow> Schedule(decimal amount, int months)
+    {
+        const decimal rate = 0.01m;
+        var factor = (decimal)Math.Pow(1 + (double)rate, months);
+        var payment = Math.Round(amount * rate * factor / (factor - 1), 0);
+        var balance = amount;
+        var rows = new List<ScheduleRow>();
+
+        for (var m = 1; m <= months; m++)
+        {
+            var interest = Math.Round(balance * rate, 0);
+            var principal = m == months ? balance : payment - interest;
+            balance -= principal;
+            rows.Add(new ScheduleRow(m, payment, principal, interest, Math.Max(0, balance)));
+        }
+
+        return rows;
+    }
+
+    private void Reset()
+    {
+        members = CreateMembers();
+        selected = members[0];
+        deposit = 2000m;
+        loanAmount = 50000m;
+        months = 12;
+        message = null;
+    }
+}

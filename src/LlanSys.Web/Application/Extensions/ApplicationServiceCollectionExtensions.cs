@@ -1,0 +1,30 @@
+using FluentValidation;
+using LlanSys.Web.Application.Features.Products.Admin.SaveProduct;
+using LlanSys.Web.Application.Features.Products.Public.GetProductDetail;
+using LlanSys.Web.Application.Features.Products.Public.GetProducts;
+using LlanSys.Web.Application.Features.Trials.Admin.GetTrialRequests;
+using LlanSys.Web.Application.Features.Trials.Admin.TransitionTrial;
+using LlanSys.Web.Application.Features.Trials.Public.RequestTrial;
+
+namespace LlanSys.Web.Application.Extensions;
+
+public static class ApplicationServiceCollectionExtensions
+{
+    /// <summary>Registers each application operation explicitly, grouped by feature.</summary>
+    public static IServiceCollection AddApplicationOperations(this IServiceCollection services)
+    {
+        // Products
+        services.AddScoped<GetProducts>();
+        services.AddScoped<GetProductDetail>();
+        services.AddScoped<SaveProduct>();
+        services.AddScoped<IValidator<ProductEditorModel>, ProductEditorValidator>();
+
+        // Trials
+        services.AddScoped<RequestTrial>();
+        services.AddScoped<IValidator<RequestTrialRequest>, RequestTrialValidator>();
+        services.AddScoped<GetTrialRequests>();
+        services.AddScoped<TransitionTrial>();
+
+        return services;
+    }
+}

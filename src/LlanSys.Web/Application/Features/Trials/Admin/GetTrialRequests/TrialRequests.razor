@@ -1,0 +1,124 @@
+@page "/admin/trials"
+@layout AdminLayout
+@rendermode InteractiveServer
+@attribute [Authorize(Policy = StaffPolicies.ManageLeads)]
+@using System.Globalization
+@using LlanSys.Web.Application.Features.Trials.Admin.TransitionTrial
+@using LlanSys.Web.Domain.Features.Trials
+@using LlanSys.Web.Infrastructure.Features.Identity
+@inject GetTrialRequests Query
+@inject TransitionTrial Transition
+
+<PageTitle>Trial requests | LlanSys admin</PageTitle>
+
+<div class="admin-head">
+    <h1>Trial & demo requests</h1>
+    <select class="demo-input" style="width:auto" aria-label="Filter by status" @onchange="FilterAsync">
+        <option value="open">Open</option>
+        <option value="all">All</option>
+        @foreach (var s in Enum.GetValues<TrialStatus>())
+        {
+            <option value="@s">@s</option>
+        }
+    </select>
+</div>
+
+@if (message is not null)
+{
+    <div class="alert @(ok ? "alert-ok" : "alert-error")" role="status">@message</div>
+}
+
+@if (rows.Count == 0)
+{
+    <div class="admin-panel"><p class="muted">No requests here.</p></div>
+}
+else
+{
+    <div class="table-wrap">
+        <table class="admin-table">
+            <thead><tr><th>Received</th><th>Product</th><th>Organisation</th><th>Contact</th><th>Type</th><th>Status</th><th>Move to</th></tr></thead>
+            <tbody>
+                @foreach (var row in rows)
+                {
+                    <tr>
+                        <td class="small">@row.RequestedAt.ToLocalTime().ToString("d MMM HH:mm", CultureInfo.InvariantCulture)</td>
+                        <td>@row.ProductName</td>
+                        <td>
+                            <strong>@row.CompanyName</strong><br />
+                            <span class="muted small">@SizeLabel(row.OrganisationSize)</span>
+                            @if (row.Notes is not null)
+                            {
+                                <br /><span class="small">“@row.Notes”</span>
+                            }
+                        </td>
+                        <td>@row.ContactName<br /><a class="small" href="mailto:@row.ContactEmail">@row.ContactEmail</a>@if (row.ContactPhone is not null)
+                            {
+                                <br /><span class="small">@row.ContactPhone</span>
+                            }</td>
+                        <td><span class="pill @(row.Source == TrialSource.Trial ? "info" : null)">@(row.Source == TrialSource.Trial ? "Free trial" : "Sales / waitlist")</span></td>
+                        <td>
+                            <span class="pill @StatusClass(row.Status)">@row.Status</span>
+                            @if (row.StatusChangedBy is not null)
+                            {
+                                <br /><span class="muted small">by @row.StatusChangedBy</span>
+                            }
+                        </td>
+                        <td>
+                            @foreach (var next in TrialPipeline.NextSteps(row.Status))
+                            {
+                                <button class="btn btn-sm btn-secondary" style="margin:0 4px 4px 0" @onclick="() => MoveAsync(row, next)">@next</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private IReadOnlyList<TrialRequestRow> rows = [];
+    private TrialStatus? statusFilter;
+    private bool openOnly = true;
+    private string? message;
+    private bool ok;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync() => rows = await Query.HandleAsync(statusFilter, openOnly, CancellationToken.None);
+
+    private async Task FilterAsync(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString();
+        openOnly = value == "open";
+        statusFilter = Enum.TryParse<TrialStatus>(value, out var s) ? s : null;
+        await LoadAsync();
+    }
+
+    private async Task MoveAsync(TrialRequestRow row, TrialStatus next)
+    {
+        var user = (await AuthState).User;
+        var response = await Transition.HandleAsync(new(row.Id, row.Version, next), user.Identity?.Name ?? "unknown", CancellationToken.None);
+        ok = response.IsSuccess;
+        message = ok ? $"{row.CompanyName}: {response.Message}" : response.Message;
+        await LoadAsync();
+    }
+
+    private static string SizeLabel(OrganisationSize size) => size switch
+    {
+        OrganisationSize.Solo => "Just me",
+        OrganisationSize.Small => "2–20 people",
+        OrganisationSize.Medium => "21–200 people",
+        _ => "200+ people"
+    };
+
+    private static string? StatusClass(TrialStatus status) => status switch
+    {
+        TrialStatus.Requested => "warn",
+        TrialStatus.Converted or TrialStatus.Active => "good",
+        TrialStatus.Rejected or TrialStatus.Expired => "bad",
+        _ => "info"
+    };
+}

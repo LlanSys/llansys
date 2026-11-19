@@ -1,0 +1,156 @@
+@page "/products/{Slug}"
+@using System.Globalization
+@inject GetProductDetail Query
+@inject NavigationManager Navigation
+
+@if (product is not null)
+{
+    <SeoMetadata Title="@(product.SeoTitle ?? $"{product.Name} — {product.Tagline} | LlanSys")"
+                 Description="@(product.SeoDescription ?? product.Summary)" />
+
+    <div style="--accent:@product.AccentColor">
+        <section class="page-hero product-hero">
+            <div class="container">
+                <p class="eyebrow">@product.Name <StatusBadge Status="product.Status" /></p>
+                <h1>@product.Tagline</h1>
+                <p class="lead">@product.Summary</p>
+                <div class="actions">
+                    @if (product.TrialEnabled)
+                    {
+                        <a class="btn btn-primary" href="trial/@product.Slug">Start free trial</a>
+                    }
+                    else
+                    {
+                        <a class="btn btn-primary" href="trial/@product.Slug?source=sales">Join the waitlist</a>
+                    }
+                    @if (product.DemoKey is not null)
+                    {
+                        <a class="btn btn-secondary" href="#demo">Try the live demo</a>
+                    }
+                </div>
+                <p class="audience">Built for: @product.Audience</p>
+            </div>
+        </section>
+
+        <section class="section">
+            <div class="container narrow">
+                <h2>The problem</h2>
+                <p>@product.ProblemStatement</p>
+            </div>
+        </section>
+
+        <section class="section alt">
+            <div class="container">
+                <h2>What you get</h2>
+                <div class="feature-grid">
+                    @foreach (var feature in product.Features)
+                    {
+                        <div class="feature">
+                            <h3>@feature.Title</h3>
+                            <p>@feature.Description</p>
+                        </div>
+                    }
+                </div>
+            </div>
+        </section>
+
+        @if (product.DemoKey is not null)
+        {
+            <section class="section" id="demo">
+                <div class="container">
+                    <h2>See it working</h2>
+                    <p class="muted">A short interactive demo with sample data — nothing you do here is saved.</p>
+                    <DemoHost DemoKey="@product.DemoKey" ProductSlug="@product.Slug" />
+                </div>
+            </section>
+        }
+
+        @if (product.Modules.Count > 0)
+        {
+            <section class="section alt">
+                <div class="container">
+                    <h2>Modules</h2>
+                    <div class="feature-grid">
+                        @foreach (var module in product.Modules)
+                        {
+                            <div class="feature">
+                                <h3>@module.Name <StatusBadge Status="module.Status" /></h3>
+                                <p>@module.Description</p>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </section>
+        }
+
+        @if (product.PricingTiers.Count > 0)
+        {
+            <section class="section" id="pricing">
+                <div class="container">
+                    <h2>Pricing</h2>
+                    <div class="pricing-grid">
+                        @foreach (var tier in product.PricingTiers)
+                        {
+                            <div class="price-card @(tier.Highlighted ? "highlighted" : null)">
+                                <h3>@tier.Name</h3>
+                                <p class="price">
+                                    @if (tier.MonthlyPriceKes is { } price)
+                                    {
+                                        @(price == 0 ? "Free" : $"KES {price.ToString("N0", CultureInfo.InvariantCulture)}")
+                                        <small> @(price == 0 ? null : tier.Unit)</small>
+                                    }
+                                    else
+                                    {
+                                        <span>Talk to us</span>
+                                    }
+                                </p>
+                                <p class="muted">@tier.Description</p>
+                                <ul>
+                                    @foreach (var item in tier.Includes)
+                                    {
+                                        <li>@item</li>
+                                    }
+                                </ul>
+                            </div>
+                        }
+                    </div>
+                    <p class="muted small">Indicative launch pricing; final pricing is confirmed at onboarding.</p>
+                </div>
+            </section>
+        }
+
+        @if (product.Faqs.Count > 0)
+        {
+            <section class="section alt">
+                <div class="container narrow">
+                    <h2>Questions</h2>
+                    @foreach (var faq in product.Faqs)
+                    {
+                        <details class="faq">
+                            <summary>@faq.Question</summary>
+                            <p>@faq.Answer</p>
+                        </details>
+                    }
+                </div>
+            </section>
+        }
+
+        <CtaBand ProductName="@product.Name" ProductSlug="@product.Slug" TrialEnabled="product.TrialEnabled" />
+    </div>
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = string.Empty;
+
+    private ProductDetailView? product;
+
+    protected override async Task OnInitializedAsync()
+    {
+        product = await Query.HandleAsync(Slug, CancellationToken.None);
+
+        if (product is null)
+        {
+            Navigation.NotFound();
+        }
+    }
+}

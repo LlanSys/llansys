@@ -1,0 +1,65 @@
+@page "/account/login"
+@using LlanSys.Web.Infrastructure.Features.Identity
+@using Microsoft.AspNetCore.Identity
+@inject SignInManager<ApplicationUser> SignInManager
+@inject NavigationManager Navigation
+
+<SeoMetadata Title="Staff sign in | LlanSys" Description="LlanSys staff sign in." Robots="noindex, nofollow" />
+
+<section class="section">
+    <div class="container narrow" style="max-width:440px">
+        <h1>Staff sign in</h1>
+        <EditForm Model="Input" FormName="login" OnValidSubmit="SignInAsync" class="form">
+            <DataAnnotationsValidator />
+            @if (error is not null)
+            {
+                <p class="form-error" role="alert">@error</p>
+            }
+            <label>Email <InputText type="email" @bind-Value="Input.Email" autocomplete="username" /></label>
+            <ValidationMessage For="() => Input.Email" />
+            <label>Password <InputText type="password" @bind-Value="Input.Password" autocomplete="current-password" /></label>
+            <ValidationMessage For="() => Input.Password" />
+            <button type="submit" class="btn btn-primary">Sign in</button>
+        </EditForm>
+    </div>
+</section>
+
+@code {
+    [SupplyParameterFromForm] private LoginInput Input { get; set; } = new();
+
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+
+    private string? error;
+
+    private async Task SignInAsync()
+    {
+        var result = await SignInManager.PasswordSignInAsync(Input.Email, Input.Password, isPersistent: false, lockoutOnFailure: true);
+
+        var target = LocalUrl.OrDefault(ReturnUrl, "/admin");
+
+        if (result.Succeeded)
+        {
+            Navigation.NavigateTo(target, forceLoad: true);
+            return;
+        }
+
+        if (result.RequiresTwoFactor)
+        {
+            Navigation.NavigateTo($"account/login-2fa?returnUrl={Uri.EscapeDataString(target)}", forceLoad: true);
+            return;
+        }
+
+        error = result.IsLockedOut
+            ? "Too many attempts. Try again in 15 minutes."
+            : "Email or password is incorrect.";
+    }
+
+    private sealed class LoginInput
+    {
+        [System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.EmailAddress]
+        public string Email { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required]
+        public string Password { get; set; } = string.Empty;
+    }
+}

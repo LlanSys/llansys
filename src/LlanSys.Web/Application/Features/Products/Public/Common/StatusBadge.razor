@@ -1,0 +1,14 @@
+@using LlanSys.Web.Domain.Features.Products
+
+<span class="badge badge-@Status.ToString().ToLowerInvariant()">@Label</span>
+
+@code {
+    [Parameter, EditorRequired] public ProductStatus Status { get; set; }
+
+    private string Label => Status switch
+    {
+        ProductStatus.Available => "Available",
+        ProductStatus.Beta => "Early access",
+        _ => "Coming soon"
+    };
+}

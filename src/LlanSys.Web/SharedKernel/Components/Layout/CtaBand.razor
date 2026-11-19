@@ -1,0 +1,21 @@
+<section class="cta-band">
+    <div class="container">
+        <h2>@(ProductName is null ? "Ready to modernise how you work?" : $"Ready to try {ProductName}?")</h2>
+        <p>Set up in a day, paid monthly, with local support from people who understand your sector.</p>
+        <div class="actions">
+            @if (ProductSlug is not null)
+            {
+                <a class="btn btn-light" href="@TrialHref">@(TrialEnabled ? "Start free trial" : "Join the waitlist")</a>
+            }
+            <a class="btn btn-outline-light" href="contact">Talk to us</a>
+        </div>
+    </div>
+</section>
+
+@code {
+    [Parameter] public string? ProductName { get; set; }
+    [Parameter] public string? ProductSlug { get; set; }
+    [Parameter] public bool TrialEnabled { get; set; } = true;
+
+    private string TrialHref => TrialEnabled ? $"trial/{ProductSlug}" : $"trial/{ProductSlug}?source=sales";
+}

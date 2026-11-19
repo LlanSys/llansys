@@ -1,0 +1,89 @@
+@page "/account/login-2fa"
+@using LlanSys.Web.Infrastructure.Features.Identity
+@using Microsoft.AspNetCore.Identity
+@inject SignInManager<ApplicationUser> SignInManager
+@inject NavigationManager Navigation
+
+<SeoMetadata Title="Verify sign in | LlanSys" Description="Two-factor verification." Robots="noindex, nofollow" />
+
+<section class="section">
+    <div class="container narrow" style="max-width:440px">
+        <h1>Verify it's you</h1>
+        <p class="muted">@(UseRecovery ? "Enter one of your recovery codes." : "Enter the 6-digit code from your authenticator app.")</p>
+
+        <EditForm Model="Input" FormName="login-2fa" OnValidSubmit="VerifyAsync" class="form">
+            <DataAnnotationsValidator />
+            @if (error is not null)
+            {
+                <p class="form-error" role="alert">@error</p>
+            }
+            <input type="hidden" name="Input.UseRecovery" value="@(UseRecovery ? "true" : "false")" />
+            <label>
+                @(UseRecovery ? "Recovery code" : "Authentication code")
+                <InputText @bind-Value="Input.Code" autocomplete="one-time-code" inputmode="@(UseRecovery ? "text" : "numeric")" />
+            </label>
+            <ValidationMessage For="() => Input.Code" />
+            <button type="submit" class="btn btn-primary">Verify</button>
+        </EditForm>
+
+        <p class="small">
+            @if (UseRecovery)
+            {
+                <a href="@($"account/login-2fa?returnUrl={Uri.EscapeDataString(ReturnUrl ?? "/admin")}")">Use my authenticator app instead</a>
+            }
+            else
+            {
+                <a href="@($"account/login-2fa?recovery=true&returnUrl={Uri.EscapeDataString(ReturnUrl ?? "/admin")}")">Lost your phone? Use a recovery code</a>
+            }
+        </p>
+    </div>
+</section>
+
+@code {
+    [SupplyParameterFromForm] private CodeInput Input { get; set; } = new();
+
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "recovery")] private bool RecoveryQuery { get; set; }
+
+    private bool UseRecovery => RecoveryQuery || Input.UseRecovery;
+
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Only reachable after a correct password: the two-factor cookie identifies the pending user.
+        if (await SignInManager.GetTwoFactorAuthenticationUserAsync() is null)
+        {
+            Navigation.NavigateTo("account/login", forceLoad: true);
+        }
+    }
+
+    private async Task VerifyAsync()
+    {
+        var code = Input.Code.Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal);
+
+        var result = UseRecovery
+            ? await SignInManager.TwoFactorRecoveryCodeSignInAsync(Input.Code.Replace(" ", string.Empty, StringComparison.Ordinal))
+            : await SignInManager.TwoFactorAuthenticatorSignInAsync(code, isPersistent: false, rememberClient: false);
+
+        if (result.Succeeded)
+        {
+            Navigation.NavigateTo(LocalUrl.OrDefault(ReturnUrl, "/admin"), forceLoad: true);
+            return;
+        }
+
+        error = result.IsLockedOut
+            ? "Too many attempts. Try again in 15 minutes."
+            : UseRecovery ? "That recovery code is not valid or was already used." : "That code is not valid. Try the newest code.";
+    }
+
+    private sealed class CodeInput
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter your code.")]
+        [System.ComponentModel.DataAnnotations.StringLength(20)]
+        public string Code { get; set; } = string.Empty;
+
+        public bool UseRecovery { get; set; }
+    }
+}

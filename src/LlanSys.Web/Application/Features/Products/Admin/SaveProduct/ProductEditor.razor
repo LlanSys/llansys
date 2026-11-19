@@ -1,0 +1,229 @@
+@page "/admin/products/new"
+@page "/admin/products/{Id:guid}"
+@layout AdminLayout
+@rendermode InteractiveServer
+@attribute [Authorize(Policy = StaffPolicies.ManageContent)]
+@using LlanSys.Web.Domain.Features.Products
+@using LlanSys.Web.Domain.Shared
+@using LlanSys.Web.Infrastructure.Features.Identity
+@inject SaveProduct Handler
+@inject NavigationManager Navigation
+
+<PageTitle>@(Id is null ? "New product" : model?.Name) | LlanSys admin</PageTitle>
+
+@if (notFound)
+{
+    <h1>Product not found</h1>
+    <a href="admin/products">Back to products</a>
+}
+else if (model is not null)
+{
+    <div class="admin-head">
+        <div>
+            <a href="admin/products" class="small">← Products</a>
+            <h1>@(Id is null ? "New product" : model.Name)</h1>
+        </div>
+        @if (Id is not null && model.Publication == PublicationStatus.Published)
+        {
+            <a class="btn btn-secondary btn-sm" href="products/@model.Slug" target="_blank">View live page ↗</a>
+        }
+    </div>
+
+    <EditForm Model="model" OnValidSubmit="SaveAsync" class="admin-form">
+        <FluentValidationValidator />
+
+        @if (message is not null)
+        {
+            <div class="alert @(succeeded ? "alert-ok" : "alert-error")" role="status">@message</div>
+        }
+        <ValidationSummary />
+
+        <div class="admin-panel">
+            <h2>Basics</h2>
+            <div class="admin-grid">
+                <label>Name <InputText @bind-Value="model.Name" /></label>
+                <label>
+                    Slug (URL)
+                    <InputText @bind-Value="model.Slug" disabled="@(Id is not null)" />
+                </label>
+                <label class="wide">Tagline <InputText @bind-Value="model.Tagline" /></label>
+                <label class="wide">Summary <InputTextArea @bind-Value="model.Summary" rows="2" /></label>
+                <label class="wide">The problem <InputTextArea @bind-Value="model.ProblemStatement" rows="4" /></label>
+                <label class="wide">Built for (audience) <InputText @bind-Value="model.Audience" /></label>
+            </div>
+        </div>
+
+        <div class="admin-panel">
+            <h2>Status & display</h2>
+            <div class="admin-grid">
+                <label>
+                    Publication
+                    <InputSelect @bind-Value="model.Publication">
+                        @foreach (var value in Enum.GetValues<PublicationStatus>())
+                        {
+                            <option value="@value">@value</option>
+                        }
+                    </InputSelect>
+                </label>
+                <label>
+                    Product status
+                    <InputSelect @bind-Value="model.Status">
+                        <option value="@ProductStatus.ComingSoon">Coming soon</option>
+                        <option value="@ProductStatus.Beta">Early access</option>
+                        <option value="@ProductStatus.Available">Available</option>
+                    </InputSelect>
+                </label>
+                <label>Display order <InputNumber @bind-Value="model.DisplayOrder" /></label>
+                <label>Accent colour <span style="display:flex;gap:8px"><input type="color" @bind="model.AccentColor" style="width:48px;padding:2px" aria-label="Pick accent colour" /><InputText @bind-Value="model.AccentColor" /></span></label>
+                <label>
+                    Demo
+                    <InputSelect @bind-Value="model.DemoKey">
+                        <option value="">No demo</option>
+                        @foreach (var key in DemoKeys)
+                        {
+                            <option value="@key">@key</option>
+                        }
+                    </InputSelect>
+                </label>
+                <label class="check">
+                    <InputCheckbox @bind-Value="model.TrialEnabled" disabled="@(model.Status == ProductStatus.ComingSoon)" />
+                    Offer free trial @(model.Status == ProductStatus.ComingSoon ? "(not for coming-soon products)" : null)
+                </label>
+            </div>
+        </div>
+
+        <div class="admin-panel">
+            <h2>Features</h2>
+            @foreach (var row in model.Features)
+            {
+                <div class="row-editor">
+                    <InputText @bind-Value="row.Title" placeholder="Title" aria-label="Feature title" />
+                    <InputTextArea @bind-Value="row.Description" rows="2" placeholder="Description" aria-label="Feature description" />
+                    <button type="button" class="btn btn-sm btn-secondary" @onclick="() => model.Features.Remove(row)">Remove</button>
+                </div>
+            }
+            <button type="button" class="btn btn-sm btn-secondary" @onclick="() => model.Features.Add(new())">+ Add feature</button>
+        </div>
+
+        <div class="admin-panel">
+            <h2>Modules</h2>
+            @foreach (var row in model.Modules)
+            {
+                <div class="row-editor four">
+                    <InputText @bind-Value="row.Name" placeholder="Name" aria-label="Module name" />
+                    <InputSelect @bind-Value="row.Status" aria-label="Module status">
+                        <option value="@ProductStatus.ComingSoon">Coming soon</option>
+                        <option value="@ProductStatus.Beta">Early access</option>
+                        <option value="@ProductStatus.Available">Available</option>
+                    </InputSelect>
+                    <InputTextArea @bind-Value="row.Description" rows="2" placeholder="Description" aria-label="Module description" />
+                    <button type="button" class="btn btn-sm btn-secondary" @onclick="() => model.Modules.Remove(row)">Remove</button>
+                </div>
+            }
+            <button type="button" class="btn btn-sm btn-secondary" @onclick="() => model.Modules.Add(new())">+ Add module</button>
+        </div>
+
+        <div class="admin-panel">
+            <h2>Pricing</h2>
+            <p class="muted small">Leave the price empty for "Talk to us". 0 shows as "Free".</p>
+            @foreach (var row in model.PricingTiers)
+            {
+                <div class="admin-grid" style="border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px">
+                    <label>Tier name <InputText @bind-Value="row.Name" /></label>
+                    <label>Price (KES) <InputNumber @bind-Value="row.MonthlyPriceKes" /></label>
+                    <label>Unit <InputText @bind-Value="row.Unit" /></label>
+                    <label class="check"><InputCheckbox @bind-Value="row.Highlighted" /> Highlight this tier</label>
+                    <label class="wide">Description <InputText @bind-Value="row.Description" /></label>
+                    <label class="wide">Includes (one per line) <InputTextArea @bind-Value="row.Includes" rows="3" /></label>
+                    <div><button type="button" class="btn btn-sm btn-secondary" @onclick="() => model.PricingTiers.Remove(row)">Remove tier</button></div>
+                </div>
+            }
+            <button type="button" class="btn btn-sm btn-secondary" @onclick="() => model.PricingTiers.Add(new())">+ Add tier</button>
+        </div>
+
+        <div class="admin-panel">
+            <h2>FAQs</h2>
+            @foreach (var row in model.Faqs)
+            {
+                <div class="row-editor">
+                    <InputText @bind-Value="row.Question" placeholder="Question" aria-label="FAQ question" />
+                    <InputTextArea @bind-Value="row.Answer" rows="2" placeholder="Answer" aria-label="FAQ answer" />
+                    <button type="button" class="btn btn-sm btn-secondary" @onclick="() => model.Faqs.Remove(row)">Remove</button>
+                </div>
+            }
+            <button type="button" class="btn btn-sm btn-secondary" @onclick="() => model.Faqs.Add(new())">+ Add FAQ</button>
+        </div>
+
+        <div class="admin-panel">
+            <h2>Search engines</h2>
+            <div class="admin-grid">
+                <label class="wide">SEO title (max 70, optional) <InputText @bind-Value="model.SeoTitle" /></label>
+                <label class="wide">SEO description (max 170, optional) <InputTextArea @bind-Value="model.SeoDescription" rows="2" /></label>
+            </div>
+        </div>
+
+        <div class="save-bar">
+            <button type="submit" class="btn btn-primary" disabled="@saving">@(saving ? "Saving…" : "Save")</button>
+            @if (conflict)
+            {
+                <button type="button" class="btn btn-secondary" @onclick="ReloadAsync">Reload latest</button>
+            }
+        </div>
+    </EditForm>
+}
+
+@code {
+    private static readonly string[] DemoKeys = ["llaned", "llanpay", "llanpos", "llansacco", "llanassure", "llanhealth", "llanpharm"];
+
+    [Parameter] public Guid? Id { get; set; }
+
+    private ProductEditorModel? model;
+    private bool notFound;
+    private bool saving;
+    private bool succeeded;
+    private bool conflict;
+    private string? message;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Id is { } id)
+        {
+            model = await Handler.LoadAsync(id, CancellationToken.None);
+            notFound = model is null;
+        }
+        else
+        {
+            model = new ProductEditorModel { DisplayOrder = 100 };
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        saving = true;
+        message = null;
+        var response = await Handler.HandleAsync(model!, CancellationToken.None);
+        saving = false;
+        succeeded = response.IsSuccess;
+        conflict = response.Error?.Code == "product.conflict";
+        message = response.Message;
+
+        if (response.IsSuccess)
+        {
+            if (Id is null)
+            {
+                Navigation.NavigateTo($"admin/products/{response.Data!.Id}");
+                return;
+            }
+
+            model = response.Data;
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        model = await Handler.LoadAsync(Id!.Value, CancellationToken.None);
+        conflict = false;
+        message = "Reloaded the latest saved version.";
+        succeeded = true;
+    }
+}
