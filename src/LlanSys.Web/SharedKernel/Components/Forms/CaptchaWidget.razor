@@ -1,0 +1,12 @@
+@using LlanSys.Web.SharedKernel.Security
+@inject ICaptchaVerifier Captcha
+
+@* Renders the CAPTCHA widget inside a form. wwwroot/js/captcha.js loads Cloudflare's script on demand and
+   re-renders the widget after Blazor's enhanced navigation, which does not run newly inserted <script> tags. *@
+@if (Captcha.IsEnabled)
+{
+    <div class="captcha">
+        <div class="cf-turnstile" data-sitekey="@Captcha.SiteKey" data-theme="light" data-size="flexible"></div>
+        <noscript><p class="form-error">Please turn on JavaScript to pass the security check, or email us instead.</p></noscript>
+    </div>
+}

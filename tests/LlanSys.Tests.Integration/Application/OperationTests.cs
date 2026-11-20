@@ -127,7 +127,8 @@ public sealed class OperationTests(LlanSysWebFactory factory)
 
     private Task<Web.SharedKernel.Responses.AppResponse<RequestTrialResult>> RequestTrialAsync(RequestTrialRequest request)
     {
-        return factory.WithScopeAsync(sp => sp.GetRequiredService<RequestTrial>().HandleAsync(request, CancellationToken.None));
+        request.FormToken ??= factory.AgedFormToken();
+        return factory.WithScopeAsync(sp => sp.GetRequiredService<RequestTrial>().HandleAsync(request, null, null, CancellationToken.None));
     }
 
     private Task<Web.SharedKernel.Responses.AppResponse<TrialStatus>> TransitionAsync(TransitionTrialRequest request)

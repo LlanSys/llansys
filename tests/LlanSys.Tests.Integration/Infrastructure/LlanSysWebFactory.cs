@@ -6,7 +6,11 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using LlanSys.Web.SharedKernel.Security;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Testcontainers.PostgreSql;
 
 namespace LlanSys.Tests.Integration.Infrastructure;
@@ -18,6 +22,7 @@ namespace LlanSys.Tests.Integration.Infrastructure;
 public sealed class LlanSysWebFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string AdminEmail = "admin@llansys.test";
+    public const string StaffInbox = "team@llansys.test";
 
     // Same major version as the compose stack and production (ADR-0001).
     private readonly PostgreSqlContainer database = new PostgreSqlBuilder("postgres:17")
@@ -40,6 +45,10 @@ public sealed class LlanSysWebFactory : WebApplicationFactory<Program>, IAsyncLi
         Environment.SetEnvironmentVariable("Seed__ProductCatalogue", "true");
         Environment.SetEnvironmentVariable("BootstrapAdmin__Email", AdminEmail);
         Environment.SetEnvironmentVariable("BootstrapAdmin__Password", "Integration-Test-Password-1");
+
+        // Tests drive the outbox themselves (no background worker) and inspect what was queued.
+        Environment.SetEnvironmentVariable("Email__WorkerEnabled", "false");
+        Environment.SetEnvironmentVariable("Email__StaffNotificationAddress", StaffInbox);
     }
 
     public new async Task DisposeAsync()
@@ -95,6 +104,13 @@ public sealed class LlanSysWebFactory : WebApplicationFactory<Program>, IAsyncLi
     {
         using var scope = Services.CreateScope();
         return await action(scope.ServiceProvider);
+    }
+
+    /// <summary>A form-guard token issued a minute ago, as if a person had just filled the form in.</summary>
+    public string AgedFormToken()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow.AddMinutes(-1));
+        return new FormGuard(Services.GetRequiredService<IDataProtectionProvider>(), clock, Services.GetRequiredService<IConfiguration>()).IssueToken();
     }
 
     private static void Check(IdentityResult result)

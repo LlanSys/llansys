@@ -1,4 +1,6 @@
 using LlanSys.Web.Application.Extensions;
+using LlanSys.Web.Infrastructure.Features.Captcha;
+using LlanSys.Web.Infrastructure.Features.Email;
 using LlanSys.Web.Infrastructure.Features.Identity;
 using LlanSys.Web.Persistence;
 using LlanSys.Web.SharedKernel.Components.Hosting;
@@ -34,6 +36,16 @@ if (builder.Configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath
 
 builder.Services.AddPersistence(builder.Configuration);
 builder.Services.AddSecurityHeaders(builder.Configuration);
+builder.Services.AddRequestRateLimiting(builder.Configuration);
+builder.Services.AddSingleton<FormGuard>();
+builder.Services.AddEmail(builder.Configuration, builder.Environment);
+builder.Services.AddCaptcha(builder.Configuration, builder.Environment);
+
+if (builder.Environment.IsProduction() && string.IsNullOrWhiteSpace(builder.Configuration["Platform:IpHashPepper"]))
+{
+    throw new InvalidOperationException("Platform:IpHashPepper must be set in Production (a long random secret used to hash visitor IPs).");
+}
+
 builder.Services.AddStaffIdentity();
 builder.Services.AddApplicationOperations();
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
@@ -56,6 +68,7 @@ if (!app.Environment.IsDevelopment())
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
 app.UseSerilogRequestLogging();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseMiddleware<StaffMfaEnforcementMiddleware>();

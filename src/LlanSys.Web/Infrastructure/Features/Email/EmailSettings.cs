@@ -1,0 +1,70 @@
+namespace LlanSys.Web.Infrastructure.Features.Email;
+
+/// <summary>Configuration section <c>Email</c>. <see cref="Provider"/> picks how mail leaves the app.</summary>
+public sealed class EmailSettings
+{
+    public const string SectionName = "Email";
+
+    /// <summary>NoOp | Smtp | Resend | SendGrid | Brevo.</summary>
+    public string Provider { get; set; } = EmailProviders.NoOp;
+
+    public string FromAddress { get; set; } = string.Empty;
+
+    public string FromName { get; set; } = "LlanSys";
+
+    /// <summary>Where staff alerts for new leads and trial requests go (a shared inbox).</summary>
+    public string StaffNotificationAddress { get; set; } = string.Empty;
+
+    /// <summary>NoOp silently drops mail. It is refused in Production unless this is explicitly set.</summary>
+    public bool AllowNoOpInProduction
+    {
+        get; set;
+    }
+
+    /// <summary>How often the outbox worker looks for due emails.</summary>
+    public int PollSeconds { get; set; } = 10;
+
+    public SmtpSettings Smtp { get; set; } = new();
+
+    public ApiKeySettings Resend { get; set; } = new();
+
+    public ApiKeySettings SendGrid { get; set; } = new();
+
+    public ApiKeySettings Brevo { get; set; } = new();
+
+    public sealed class SmtpSettings
+    {
+        public string Host { get; set; } = string.Empty;
+
+        public int Port { get; set; } = 587;
+
+        /// <summary>None (local catchers such as Mailpit) | StartTls | SslOnConnect.</summary>
+        public string Security { get; set; } = "StartTls";
+
+        public string? Username
+        {
+            get; set;
+        }
+
+        public string? Password
+        {
+            get; set;
+        }
+    }
+
+    public sealed class ApiKeySettings
+    {
+        public string ApiKey { get; set; } = string.Empty;
+    }
+}
+
+public static class EmailProviders
+{
+    public const string NoOp = "NoOp";
+    public const string Smtp = "Smtp";
+    public const string Resend = "Resend";
+    public const string SendGrid = "SendGrid";
+    public const string Brevo = "Brevo";
+
+    public static readonly string[] All = [NoOp, Smtp, Resend, SendGrid, Brevo];
+}

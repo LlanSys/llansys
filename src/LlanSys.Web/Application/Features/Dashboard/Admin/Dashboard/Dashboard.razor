@@ -1,6 +1,8 @@
 @page "/admin"
 @layout AdminLayout
 @attribute [Authorize(Policy = StaffPolicies.Staff)]
+@using LlanSys.Web.Domain.Features.Leads
+@using LlanSys.Web.Domain.Features.Notifications
 @using LlanSys.Web.Domain.Features.Trials
 @using LlanSys.Web.Domain.Shared
 @using LlanSys.Web.Infrastructure.Features.Identity
@@ -13,7 +15,9 @@
 <h1>Dashboard</h1>
 
 <div class="stats">
-    <div><span>@newRequests</span>New trial / demo requests</div>
+    <div><span>@newLeads</span>New in the inbox</div>
+    <div><span>@failedEmails</span>Emails that failed to send</div>
+    <div><span>@newRequests</span>New trial requests</div>
     <div><span>@inProgress</span>Requests in progress</div>
     <div><span>@published</span>Published products</div>
     <div><span>@drafts</span>Draft products</div>
@@ -22,7 +26,12 @@
 <div class="admin-panel">
     <h2>Quick links</h2>
     <AuthorizeView Policy="@StaffPolicies.ManageLeads">
+        <p><a href="admin/leads">Work the inbox →</a></p>
         <p><a href="admin/trials">Work the trial request queue →</a></p>
+        @if (failedEmails > 0)
+        {
+            <p><a href="admin/email?status=Failed">Retry failed emails →</a></p>
+        }
     </AuthorizeView>
     <AuthorizeView Policy="@StaffPolicies.ManageContent">
         <p><a href="admin/products">Edit products and pricing →</a></p>
@@ -31,6 +40,8 @@
 
 @code {
     private int newRequests;
+    private int newLeads;
+    private int failedEmails;
     private int inProgress;
     private int published;
     private int drafts;
@@ -38,6 +49,8 @@
     protected override async Task OnInitializedAsync()
     {
         await using var db = await ContextFactory.CreateDbContextAsync();
+        newLeads = await db.Leads.CountAsync(l => l.Status == LeadStatus.New);
+        failedEmails = await db.OutboxEmails.CountAsync(e => e.Status == OutboxEmailStatus.Failed);
         newRequests = await db.TrialRequests.CountAsync(t => t.Status == TrialStatus.Requested);
         inProgress = await db.TrialRequests.CountAsync(t => t.Status == TrialStatus.Qualified || t.Status == TrialStatus.Provisioned || t.Status == TrialStatus.Active);
         published = await db.Products.CountAsync(p => p.Publication == PublicationStatus.Published);

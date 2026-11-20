@@ -235,3 +235,15 @@ button.link { background: none; border: 0; padding: 0; color: var(--brand); font
 .alert-ok { background: #ecfdf5; color: #065f46; }
 .alert-error { background: #fef2f2; color: #991b1b; }
 @media (max-width: 800px) { .admin-shell { grid-template-columns: 1fr; } .admin-nav { position: static; height: auto; } .admin-main { padding: 20px 16px; } .row-editor, .row-editor.four { grid-template-columns: 1fr; } }
+
+/* ---------- Lead forms ---------- */
+.form-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
+.form-tabs a { padding: 8px 16px; border-radius: 999px; border: 1px solid var(--line); text-decoration: none; color: var(--ink); background: #fff; font-weight: 500; }
+.form-tabs a.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.form .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; }
+.form .check input { margin-top: 4px; width: auto; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 600px) { .form-row { grid-template-columns: 1fr; } }
+.captcha { margin-top: 12px; min-height: 65px; }
+.filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.filters select { font: inherit; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; }

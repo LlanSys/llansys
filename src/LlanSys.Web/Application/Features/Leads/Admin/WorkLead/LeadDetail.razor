@@ -1,0 +1,173 @@
+@page "/admin/leads/{Id:guid}"
+@layout AdminLayout
+@rendermode InteractiveServer
+@attribute [Authorize(Policy = StaffPolicies.ManageLeads)]
+@using System.Globalization
+@using LlanSys.Web.Application.Features.Leads.Public.SubmitLead
+@using LlanSys.Web.Domain.Features.Leads
+@using LlanSys.Web.Infrastructure.Features.Identity
+@inject WorkLead Operations
+
+<PageTitle>@(lead?.Reference ?? "Lead") | LlanSys admin</PageTitle>
+
+<StaffErrorBoundary>
+    @if (notFound)
+    {
+        <h1>Lead not found</h1>
+        <a href="admin/leads">Back to inbox</a>
+    }
+    else if (lead is not null)
+    {
+        <div class="admin-head">
+            <div>
+                <a href="admin/leads" class="small">← Inbox</a>
+                <h1>@lead.Reference <span class="pill info">@SubmitLead.Label(lead.Type)</span></h1>
+            </div>
+            <span class="pill @(lead.Status == LeadStatus.New ? "warn" : lead.Status == LeadStatus.Closed ? "good" : "info")">@lead.Status @(lead.Outcome is null ? null : $"· {lead.Outcome}")</span>
+        </div>
+
+        @if (message is not null)
+        {
+            <div class="alert @(ok ? "alert-ok" : "alert-error")" role="status">@message</div>
+        }
+
+        <div class="demo-cols">
+            <div>
+                <div class="admin-panel">
+                    <h2>@(lead.Subject ?? "Message")</h2>
+                    <p style="white-space:pre-wrap">@(lead.Message ?? "(no message)")</p>
+                    <table class="admin-table">
+                        <tbody>
+                            <tr><th>Name</th><td>@lead.Name</td></tr>
+                            <tr><th>Email</th><td><a href="mailto:@lead.Email?subject=@Uri.EscapeDataString($"Re: {lead.Reference}")">@lead.Email</a></td></tr>
+                            @if (lead.Phone is not null)
+                            {
+                                <tr><th>Phone</th><td><a href="tel:@lead.Phone">@lead.Phone</a></td></tr>
+                            }
+                            @if (lead.Organisation is not null)
+                            {
+                                <tr><th>Organisation</th><td>@lead.Organisation</td></tr>
+                            }
+                            @if (lead.ProductSlug is not null)
+                            {
+                                <tr><th>Product</th><td>@lead.ProductSlug</td></tr>
+                            }
+                            @foreach (var detail in lead.Details)
+                            {
+                                <tr><th>@detail.Key</th><td>@detail.Value</td></tr>
+                            }
+                            <tr><th>Product news</th><td>@(lead.MarketingConsent ? "Opted in" : "No")</td></tr>
+                            <tr><th>Received</th><td>@lead.ReceivedAt.ToLocalTime().ToString("d MMM yyyy HH:mm", CultureInfo.InvariantCulture)</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="admin-panel">
+                    <h2>Activity</h2>
+                    <ul class="demo-list">
+                        @foreach (var a in lead.Activity)
+                        {
+                            <li style="display:block">
+                                <strong>@a.Action</strong> <span class="muted small">· @a.Actor · @a.At.ToLocalTime().ToString("d MMM HH:mm", CultureInfo.InvariantCulture)</span>
+                                @if (a.Note is not null)
+                                {
+                                    <div style="white-space:pre-wrap;margin-top:4px">@a.Note</div>
+                                }
+                            </li>
+                        }
+                    </ul>
+                </div>
+            </div>
+
+            <div>
+                <div class="admin-panel admin-form">
+                    <h2>Owner</h2>
+                    <p>@(lead.AssignedTo ?? "Unassigned")</p>
+                    @if (lead.AssignedTo != actor)
+                    {
+                        <button class="btn btn-secondary btn-sm" @onclick="AssignToMeAsync">Assign to me</button>
+                    }
+                </div>
+
+                <div class="admin-panel admin-form">
+                    <h2>Move to</h2>
+                    @foreach (var next in LeadPipeline.NextSteps(lead.Status))
+                    {
+                        if (next == LeadStatus.Closed)
+                        {
+                            <label>
+                                Close with outcome
+                                <select @bind="closeOutcome" aria-label="Outcome">
+                                    <option value="">Choose…</option>
+                                    @foreach (var o in Enum.GetValues<LeadOutcome>())
+                                    {
+                                        <option value="@o">@o</option>
+                                    }
+                                </select>
+                            </label>
+                            <button class="btn btn-secondary btn-sm" style="margin-top:6px" @onclick="() => MoveAsync(LeadStatus.Closed)">Close</button>
+                        }
+                        else
+                        {
+                            <button class="btn btn-secondary btn-sm" style="margin:0 6px 6px 0" @onclick="() => MoveAsync(next)">@next</button>
+                        }
+                    }
+                </div>
+
+                <div class="admin-panel admin-form">
+                    <h2>Add a note</h2>
+                    <textarea rows="4" @bind="note" aria-label="Note" maxlength="2000"></textarea>
+                    <button class="btn btn-primary btn-sm" style="margin-top:8px" @onclick="AddNoteAsync" disabled="@string.IsNullOrWhiteSpace(note)">Save note</button>
+                </div>
+            </div>
+        </div>
+    }
+</StaffErrorBoundary>
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private LeadDetailView? lead;
+    private bool notFound;
+    private string actor = "unknown";
+    private string? note;
+    private LeadOutcome? closeOutcome;
+    private string? message;
+    private bool ok;
+
+    protected override async Task OnInitializedAsync()
+    {
+        actor = (await AuthState).User.Identity?.Name ?? "unknown";
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        lead = await Operations.LoadAsync(Id, CancellationToken.None);
+        notFound = lead is null;
+    }
+
+    private Task AssignToMeAsync() => RunAsync(Operations.AssignAsync(lead!.Id, lead.Version, actor, actor, CancellationToken.None));
+
+    private Task MoveAsync(LeadStatus next) =>
+        RunAsync(Operations.MoveAsync(lead!.Id, lead.Version, next, next == LeadStatus.Closed ? closeOutcome : null, null, actor, CancellationToken.None));
+
+    private async Task AddNoteAsync()
+    {
+        await RunAsync(Operations.AddNoteAsync(lead!.Id, lead.Version, note!, actor, CancellationToken.None));
+        if (ok)
+        {
+            note = null;
+        }
+    }
+
+    private async Task RunAsync(Task<LlanSys.Web.SharedKernel.Responses.AppResponse<bool>> operation)
+    {
+        var response = await operation;
+        ok = response.IsSuccess;
+        message = response.Message;
+        await ReloadAsync();
+    }
+}

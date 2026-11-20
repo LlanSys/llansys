@@ -1,0 +1,256 @@
+@page "/contact"
+@page "/support"
+@page "/partners"
+@page "/book-demo"
+@page "/newsletter"
+@page "/privacy-request"
+@using LlanSys.Web.Domain.Features.Leads
+@using LlanSys.Web.SharedKernel.Security
+@inject SubmitLead Handler
+@inject GetProducts ProductsQuery
+@inject FormGuard Guard
+@inject NavigationManager Navigation
+
+<SeoMetadata Title="@($"{Copy.Title} | LlanSys")" Description="@Copy.Lead" Robots="@(Type == LeadType.PrivacyRequest ? "noindex" : null)" />
+
+<section class="page-hero">
+    <div class="container narrow">
+        <p class="eyebrow">@Copy.Eyebrow</p>
+        <h1>@Copy.Title</h1>
+        <p class="lead">@Copy.Lead</p>
+        @if (Type is LeadType.Enquiry or LeadType.Support or LeadType.Partnership or LeadType.Demo)
+        {
+            <nav class="form-tabs" aria-label="What do you need?">
+                <a href="contact" class="@Tab(LeadType.Enquiry)">General enquiry</a>
+                <a href="book-demo" class="@Tab(LeadType.Demo)">Book a demo</a>
+                <a href="support" class="@Tab(LeadType.Support)">Support</a>
+                <a href="partners" class="@Tab(LeadType.Partnership)">Partnerships</a>
+            </nav>
+        }
+    </div>
+</section>
+
+<section class="section">
+    <div class="container narrow">
+        @if (result is not null)
+        {
+            <div class="success-panel" role="status">
+                <h2>Thank you, we've got it.</h2>
+                <p>@SuccessLine</p>
+                @if (result.Type != LeadType.Newsletter)
+                {
+                    <p>Your reference is <strong>@result.Reference</strong>. We've also sent it to your email.</p>
+                }
+                <a class="btn btn-secondary" href="products">Explore our products</a>
+            </div>
+        }
+        else
+        {
+            <EditForm Model="Model" FormName="@($"lead-{Type}")" OnValidSubmit="SubmitAsync" class="form" Enhance>
+                <FluentValidationValidator />
+                @if (error is not null)
+                {
+                    <p class="form-error" role="alert">@error</p>
+                }
+                <input type="hidden" name="Model.Type" value="@Type" />
+                <input type="hidden" name="Model.FormToken" value="@Model!.FormToken" />
+
+                @if (Type != LeadType.Newsletter)
+                {
+                    <label>Your name <InputText @bind-Value="Model.Name" autocomplete="name" /></label>
+                    <ValidationMessage For="() => Model.Name" />
+                }
+
+                <label>Email <InputText type="email" @bind-Value="Model.Email" autocomplete="email" /></label>
+                <ValidationMessage For="() => Model.Email" />
+
+                @if (Type is LeadType.Enquiry or LeadType.Support or LeadType.Partnership or LeadType.Demo)
+                {
+                    <label>Phone (optional) <InputText type="tel" @bind-Value="Model.Phone" autocomplete="tel" /></label>
+                    <ValidationMessage For="() => Model.Phone" />
+                    <label>Organisation @(Type is LeadType.Partnership or LeadType.Demo ? null : "(optional)") <InputText @bind-Value="Model.Organisation" autocomplete="organization" /></label>
+                    <ValidationMessage For="() => Model.Organisation" />
+                }
+
+                @if (Type is LeadType.Enquiry or LeadType.Support or LeadType.Demo)
+                {
+                    <label>
+                        Product @(Type == LeadType.Enquiry ? "(optional)" : null)
+                        <InputSelect @bind-Value="Model.ProductSlug">
+                            <option value="">@(Type == LeadType.Enquiry ? "Not sure yet" : "Choose a product")</option>
+                            @foreach (var p in products)
+                            {
+                                <option value="@p.Slug">@p.Name</option>
+                            }
+                        </InputSelect>
+                    </label>
+                    <ValidationMessage For="() => Model.ProductSlug" />
+                }
+
+                @switch (Type)
+                {
+                    case LeadType.Support:
+                        <label>
+                            Priority
+                            <InputSelect @bind-Value="Model.Priority">
+                                <option value="">Choose…</option>
+                                <option value="Low">Low: a question or small issue</option>
+                                <option value="Normal">Normal: something isn't working as expected</option>
+                                <option value="High">High: work is slowed down</option>
+                                <option value="Urgent">Urgent: we can't work at all</option>
+                            </InputSelect>
+                        </label>
+                        <ValidationMessage For="() => Model.Priority" />
+                        <label>Short title <InputText @bind-Value="Model.Subject" /></label>
+                        <ValidationMessage For="() => Model.Subject" />
+                        break;
+                    case LeadType.Partnership:
+                        <label>
+                            Partnership type
+                            <InputSelect @bind-Value="Model.PartnerType">
+                                <option value="">Choose…</option>
+                                <option value="Reseller">Reseller or agent</option>
+                                <option value="Integrator">Systems integrator or developer</option>
+                                <option value="Referral">Referral partner</option>
+                                <option value="Other">Something else</option>
+                            </InputSelect>
+                        </label>
+                        <ValidationMessage For="() => Model.PartnerType" />
+                        break;
+                    case LeadType.Demo:
+                        <div class="form-row">
+                            <label>Preferred date (optional) <InputText type="date" @bind-Value="Model.PreferredDate" /></label>
+                            <label>
+                                Time of day
+                                <InputSelect @bind-Value="Model.PreferredTime">
+                                    <option value="">No preference</option>
+                                    <option value="Morning">Morning</option>
+                                    <option value="Afternoon">Afternoon</option>
+                                </InputSelect>
+                            </label>
+                        </div>
+                        <ValidationMessage For="() => Model.PreferredDate" />
+                        break;
+                    case LeadType.PrivacyRequest:
+                        <label>
+                            What would you like us to do?
+                            <InputSelect @bind-Value="Model.RequestKind">
+                                <option value="">Choose…</option>
+                                <option value="Access">Tell me what personal data you hold about me</option>
+                                <option value="Correction">Correct my personal data</option>
+                                <option value="Deletion">Delete my personal data</option>
+                                <option value="Objection">Stop using my data (e.g. for marketing)</option>
+                                <option value="Other">Something else</option>
+                            </InputSelect>
+                        </label>
+                        <ValidationMessage For="() => Model.RequestKind" />
+                        break;
+                }
+
+                @if (Type != LeadType.Newsletter)
+                {
+                    <label>
+                        @(Type switch { LeadType.Support => "What's happening?", LeadType.PrivacyRequest => "Anything that helps us find your data (optional)", LeadType.Demo => "What would you like to see? (optional)", _ => "Message" })
+                        <InputTextArea @bind-Value="Model.Message" rows="5" />
+                    </label>
+                    <ValidationMessage For="() => Model.Message" />
+                }
+
+                @if (Type == LeadType.PrivacyRequest)
+                {
+                    <label class="check"><InputCheckbox @bind-Value="Model.ConfirmsIdentity" /> The information is about me, or I am authorised to ask on that person's behalf. I understand you may need to verify my identity.</label>
+                    <ValidationMessage For="() => Model.ConfirmsIdentity" />
+                }
+                else
+                {
+                    <label class="check">
+                        <InputCheckbox @bind-Value="Model.MarketingConsent" />
+                        @(Type == LeadType.Newsletter ? "Yes, email me LlanSys product news and launch updates. I can unsubscribe at any time." : "Also email me occasional LlanSys product news (optional).")
+                    </label>
+                    <ValidationMessage For="() => Model.MarketingConsent" />
+                }
+
+                <div class="hp" aria-hidden="true">
+                    <label>Website <InputText @bind-Value="Model.Website" tabindex="-1" autocomplete="off" /></label>
+                </div>
+
+                <CaptchaWidget />
+
+                <button type="submit" class="btn btn-primary">@Copy.Button</button>
+                <p class="muted small">We use your details only to respond to you. See our <a href="privacy">privacy notice</a>.</p>
+            </EditForm>
+        }
+    </div>
+</section>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    // No initializer: Blazor sets form-bound properties itself and may assign null on posts.
+    [SupplyParameterFromForm] private SubmitLeadRequest? Model { get; set; }
+
+    [SupplyParameterFromQuery(Name = "product")] private string? ProductQuery { get; set; }
+
+    private IReadOnlyList<ProductCard> products = [];
+    private SubmitLeadResult? result;
+    private string? error;
+
+    private LeadType Type => new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/').ToLowerInvariant() switch
+    {
+        "/support" => LeadType.Support,
+        "/partners" => LeadType.Partnership,
+        "/book-demo" => LeadType.Demo,
+        "/newsletter" => LeadType.Newsletter,
+        "/privacy-request" => LeadType.PrivacyRequest,
+        _ => LeadType.Enquiry
+    };
+
+    private (string Eyebrow, string Title, string Lead, string Button) Copy => Type switch
+    {
+        LeadType.Support => ("Support", "Get help with a LlanSys product", "Tell us what's happening and our support team will reply by email. You'll get a ticket reference straight away.", "Send support request"),
+        LeadType.Partnership => ("Partnerships", "Partner with LlanSys", "Resellers, agents, integrators and referral partners: tell us about your organisation and the customers you serve.", "Send partnership enquiry"),
+        LeadType.Demo => ("Book a demo", "See LlanSys working for your organisation", "A guided walkthrough with your use case, at a time that suits you.", "Request a demo"),
+        LeadType.Newsletter => ("Updates", "Get LlanSys launch updates", "Occasional emails when products launch or gain major features. No spam, unsubscribe any time.", "Subscribe"),
+        LeadType.PrivacyRequest => ("Your data", "Make a privacy request", "Ask what personal data we hold about you, or ask us to correct, delete or stop using it.", "Send privacy request"),
+        _ => ("Contact", "Talk to us", "Questions about a product, pricing, or which LlanSys product fits your organisation. We reply within one working day.", "Send message")
+    };
+
+    private string SuccessLine => result!.Type switch
+    {
+        LeadType.Newsletter => "You're on the list. We'll only email you when there's real news.",
+        LeadType.Support => "Our support team will reply by email.",
+        LeadType.PrivacyRequest => "We'll verify your identity and respond by email.",
+        _ => "A member of our team will reply within one working day."
+    };
+
+    private string? Tab(LeadType type) => Type == type ? "active" : null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Model ??= new SubmitLeadRequest
+        {
+            Type = Type,
+            ProductSlug = ProductQuery,
+            Priority = null,
+            FormToken = Guard.IssueToken()
+        };
+        products = await ProductsQuery.HandleAsync(CancellationToken.None);
+    }
+
+    private async Task SubmitAsync()
+    {
+        // The type always comes from the page address, never trusted from the posted form.
+        Model!.Type = Type;
+        var token = HttpContext.Request.HasFormContentType ? HttpContext.Request.Form["cf-turnstile-response"].ToString() : null;
+
+        var response = await Handler.HandleAsync(Model, token, HttpContext.Connection.RemoteIpAddress, CancellationToken.None);
+        if (response.IsSuccess)
+        {
+            result = response.Data;
+            return;
+        }
+
+        error = response.Message;
+        Model.FormToken = Guard.IssueToken();
+    }
+}

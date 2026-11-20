@@ -8,7 +8,9 @@ COPY Directory.Build.props .editorconfig LlanSys.slnx ./
 COPY src/LlanSys.Web/LlanSys.Web.csproj src/LlanSys.Web/
 RUN dotnet restore src/LlanSys.Web/LlanSys.Web.csproj
 COPY src/ src/
-RUN dotnet publish src/LlanSys.Web/LlanSys.Web.csproj -c Release -o /app/publish --no-restore /p:UseAppHost=false
+# No --no-restore: the SDK only adds the package that ships blazor.web.js once it can see the .razor files,
+# which the early (cache-only) restore above cannot. Without it the image has no Blazor script at all.
+RUN dotnet publish src/LlanSys.Web/LlanSys.Web.csproj -c Release -o /app/publish /p:UseAppHost=false
 
 FROM build AS bundle
 RUN dotnet tool install --global dotnet-ef --version 10.0.13

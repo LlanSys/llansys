@@ -1,4 +1,6 @@
 using FluentValidation;
+using LlanSys.Web.Application.Features.Leads.Admin.WorkLead;
+using LlanSys.Web.Application.Features.Leads.Public.SubmitLead;
 using LlanSys.Web.Application.Features.Products.Admin.SaveProduct;
 using LlanSys.Web.Application.Features.Products.Public.GetProductDetail;
 using LlanSys.Web.Application.Features.Products.Public.GetProducts;
@@ -24,6 +26,11 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IValidator<RequestTrialRequest>, RequestTrialValidator>();
         services.AddScoped<GetTrialRequests>();
         services.AddScoped<TransitionTrial>();
+
+        // Leads
+        services.AddScoped<SubmitLead>();
+        services.AddScoped<IValidator<SubmitLeadRequest>, SubmitLeadValidator>();
+        services.AddScoped<WorkLead>();
 
         return services;
     }

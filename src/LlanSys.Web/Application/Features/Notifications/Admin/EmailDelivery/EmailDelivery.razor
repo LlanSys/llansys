@@ -1,0 +1,107 @@
+@page "/admin/email"
+@layout AdminLayout
+@rendermode InteractiveServer
+@attribute [Authorize(Policy = StaffPolicies.ManageLeads)]
+@using System.Globalization
+@using LlanSys.Web.Application.Features.Notifications.Common
+@using LlanSys.Web.Domain.Features.Notifications
+@using LlanSys.Web.Infrastructure.Features.Identity
+@using LlanSys.Web.Persistence.DataContext
+@using Microsoft.EntityFrameworkCore
+@inject IDbContextFactory<ApplicationDBContext> ContextFactory
+@inject EmailOutboxProcessor Outbox
+
+<PageTitle>Email delivery | LlanSys admin</PageTitle>
+
+<StaffErrorBoundary>
+    <div class="admin-head">
+        <h1>Email delivery</h1>
+        <select class="demo-input" style="width:auto" aria-label="Filter by status" @onchange="FilterAsync">
+            <option value="">Not yet sent / failed</option>
+            <option value="all">All</option>
+            @foreach (var s in Enum.GetValues<OutboxEmailStatus>())
+            {
+                <option value="@s">@s</option>
+            }
+        </select>
+    </div>
+
+    <p class="muted small">Emails are saved with each submission and sent in the background, retrying for several hours. Anything that still fails is listed here to retry.</p>
+
+    @if (message is not null)
+    {
+        <div class="alert alert-ok" role="status">@message</div>
+    }
+
+    @if (rows.Count == 0)
+    {
+        <div class="admin-panel"><p class="muted">Nothing waiting. All emails have been delivered.</p></div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="admin-table">
+                <thead><tr><th>Queued</th><th>To</th><th>Subject</th><th>Status</th><th>Attempts</th><th>Last error</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var e in rows)
+                    {
+                        <tr>
+                            <td class="small">@e.CreatedAt.ToLocalTime().ToString("d MMM HH:mm", CultureInfo.InvariantCulture)</td>
+                            <td>@e.ToAddress</td>
+                            <td>@e.Subject</td>
+                            <td><span class="pill @(e.Status == OutboxEmailStatus.Sent ? "good" : e.Status == OutboxEmailStatus.Failed ? "bad" : "warn")">@e.Status</span></td>
+                            <td>@e.Attempts</td>
+                            <td class="small">@e.LastError</td>
+                            <td>
+                                @if (e.Status == OutboxEmailStatus.Failed)
+                                {
+                                    <button class="btn btn-sm btn-secondary" @onclick="() => RetryAsync(e.Id)">Retry</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</StaffErrorBoundary>
+
+@code {
+    private sealed record Row(Guid Id, DateTimeOffset CreatedAt, string ToAddress, string Subject, OutboxEmailStatus Status, int Attempts, string? LastError);
+
+    private List<Row> rows = [];
+    private string filter = string.Empty;
+    private string? message;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        await using var db = await ContextFactory.CreateDbContextAsync();
+        var query = db.OutboxEmails.AsNoTracking();
+        if (Enum.TryParse<OutboxEmailStatus>(filter, out var status))
+        {
+            query = query.Where(e => e.Status == status);
+        }
+        else if (filter != "all")
+        {
+            query = query.Where(e => e.Status != OutboxEmailStatus.Sent);
+        }
+
+        rows = await query.OrderByDescending(e => e.CreatedAt).Take(200)
+            .Select(e => new Row(e.Id, e.CreatedAt, e.ToAddress, e.Subject, e.Status, e.Attempts, e.LastError))
+            .ToListAsync();
+    }
+
+    private async Task FilterAsync(ChangeEventArgs e)
+    {
+        filter = e.Value?.ToString() ?? string.Empty;
+        await LoadAsync();
+    }
+
+    private async Task RetryAsync(Guid id)
+    {
+        message = await Outbox.RetryAsync(id, CancellationToken.None) ? "Queued for another round of attempts." : "That email is no longer failed.";
+        await LoadAsync();
+    }
+}

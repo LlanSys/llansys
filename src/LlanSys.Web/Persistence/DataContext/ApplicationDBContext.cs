@@ -1,3 +1,5 @@
+using LlanSys.Web.Domain.Features.Leads;
+using LlanSys.Web.Domain.Features.Notifications;
 using LlanSys.Web.Domain.Features.Products;
 using LlanSys.Web.Domain.Features.Trials;
 using LlanSys.Web.Infrastructure.Features.Identity;
@@ -10,6 +12,10 @@ public sealed class ApplicationDBContext(DbContextOptions<ApplicationDBContext> 
 {
     public DbSet<Product> Products => Set<Product>();
     public DbSet<TrialRequest> TrialRequests => Set<TrialRequest>();
+
+    public DbSet<Lead> Leads => Set<Lead>();
+
+    public DbSet<OutboxEmail> OutboxEmails => Set<OutboxEmail>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

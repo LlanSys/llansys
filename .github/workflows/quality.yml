@@ -100,6 +100,8 @@ jobs:
           # Read the page fully first: "curl | grep -q" fails under pipefail when grep exits early.
           page=$(curl -fsS http://localhost:8080/products)
           grep -q "LlanEd" <<< "$page"
+          # The interactive demos and admin need the Blazor script; a missing one once shipped unnoticed.
+          curl -fsS -o /dev/null http://localhost:8080/_framework/blazor.web.js
           echo "Image smoke test passed."
 
       - name: Container logs on failure

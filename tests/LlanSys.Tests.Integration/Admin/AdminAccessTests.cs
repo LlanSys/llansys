@@ -11,6 +11,8 @@ public sealed class AdminAccessTests(LlanSysWebFactory factory)
     [InlineData("/admin")]
     [InlineData("/admin/products")]
     [InlineData("/admin/trials")]
+    [InlineData("/admin/leads")]
+    [InlineData("/admin/email")]
     public async Task AnonymousVisitorsAreSentToSignIn(string path)
     {
         var response = await factory.CreateBrowserClient().GetAsync(path);
@@ -36,6 +38,10 @@ public sealed class AdminAccessTests(LlanSysWebFactory factory)
     [InlineData(StaffRoles.Editor, "/admin/trials", false)]
     [InlineData(StaffRoles.Sales, "/admin/trials", true)]
     [InlineData(StaffRoles.Sales, "/admin/products", false)]
+    [InlineData(StaffRoles.Sales, "/admin/leads", true)]
+    [InlineData(StaffRoles.Sales, "/admin/email", true)]
+    [InlineData(StaffRoles.Editor, "/admin/leads", false)]
+    [InlineData(StaffRoles.Editor, "/admin/email", false)]
     public async Task EachRoleReachesOnlyItsOwnAdminPages(string role, string path, bool allowed)
     {
         var email = $"{role.ToLowerInvariant()}@llansys.test";

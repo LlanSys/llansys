@@ -52,6 +52,32 @@ Security headers and the Content-Security-Policy are set in `SharedKernel/Securi
 `SecurityHeaders:CspReportOnly=true` to trial a policy change without blocking anything (violations are logged).
 Every response carries an `X-Request-ID`; the same reference is shown on the error page and printed on each log line.
 
+### Forms, email and spam protection
+
+Public forms: `/contact`, `/book-demo`, `/support`, `/partners`, `/newsletter`, `/privacy-request` (plus `/trial/{product}`).
+Each submission is saved as a lead with a reference (e.g. `LS-2611-7K3QD`) and worked in the admin **Inbox**.
+
+**Email** is chosen by `Email:Provider` and never sent inside the request: the lead and its emails (staff alert +
+acknowledgement) are saved in one transaction and a background worker sends them, retrying after 1, 5, 15, 60 and
+360 minutes. Anything still failing appears in **Admin → Email delivery** with a Retry button.
+
+| `Email:Provider` | Needs |
+| --- | --- |
+| `Smtp` | `Email:Smtp:Host`, `Port`, `Security` (`None`/`StartTls`/`SslOnConnect`), optional `Username`/`Password` |
+| `Resend` / `SendGrid` / `Brevo` | `Email:<Provider>:ApiKey` |
+| `NoOp` | nothing (drops mail; refused in Production) |
+
+All providers also need `Email:FromAddress` and `Email:StaffNotificationAddress`. Locally, mail goes to Mailpit
+(http://localhost:8025).
+
+**CAPTCHA**: `Captcha:Provider` = `Turnstile` (with `Captcha:SiteKey` / `Captcha:SecretKey`) or `None` (refused in
+Production). Development and Docker use Cloudflare's published always-pass test keys. The Content-Security-Policy
+allows Cloudflare automatically when Turnstile is on.
+
+**Other protections**: a hidden honeypot field, a signed "form shown at" stamp (rejects instant or very old posts),
+repeat submissions within 2 minutes return the first reference, per-IP rate limits on form posts and sign-in
+(`RateLimiting:*`), and only a salted hash of the sender's IP is stored (`Platform:IpHashPepper`, required in Production).
+
 ### Admin sign-in
 
 In Docker the first admin comes from `ops/docker/llansys.env` (git-ignored). With `dotnet run` it comes from user-secrets (never commit these):
@@ -73,6 +99,7 @@ Then sign in at `/account/login`. Every staff account must set up an authenticat
 
 Done: product catalogue (7 products), Home, Products, product detail with pricing/FAQ, interactive demos for all 7 products, trial/waitlist request, admin area (sign-in, product editor with conflict detection, trial request pipeline).
 Done: two-factor sign-in (authenticator app + recovery codes) required for all staff.
-Next: staff user management, other content types (industries, case studies, insights, legal), enquiry form + email outbox, legal pages, sitemap, tests, production deployment.
+Done: lead forms (contact, demo, support, partners, newsletter, privacy request), admin inbox, email outbox with switchable providers, Turnstile, rate limits.
+Next: staff user management, other content types (industries, case studies, insights, legal), legal pages, sitemap, production deployment.
 Done: local Docker compose group cg-llansys with automatic, skip-if-current migrations on pull.
 Done: security headers + CSP, error page with reference ID, unit/architecture/integration tests, CI with warnings as errors.

@@ -63,8 +63,18 @@ services:
       PublicSite__PublicOrigin: http://localhost:${LLANSYS_WEB_PORT:-5080}
       Seed__ProductCatalogue: "true"
       DataProtection__KeysPath: /keys     # keeps staff signed in across container rebuilds
-      Smtp__Host: mailpit
-      Smtp__Port: "1025"
+      # Mail goes to Mailpit (http://localhost:8025). Production switches provider by setting Email__Provider.
+      Email__Provider: Smtp
+      Email__Smtp__Host: mailpit
+      Email__Smtp__Port: "1025"
+      Email__Smtp__Security: None
+      Email__FromAddress: noreply@llansys.test
+      Email__StaffNotificationAddress: team@llansys.test
+      # Cloudflare's published always-pass Turnstile TEST keys (local only).
+      Captcha__Provider: Turnstile
+      Captcha__SiteKey: 1x00000000000000000000AA
+      Captcha__SecretKey: 1x0000000000000000000000000000000AA
+      Platform__IpHashPepper: local-docker-only
     volumes:
       - dp-keys:/keys
     depends_on:

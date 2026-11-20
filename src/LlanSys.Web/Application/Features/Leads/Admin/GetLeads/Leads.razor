@@ -1,0 +1,97 @@
+@page "/admin/leads"
+@layout AdminLayout
+@attribute [Authorize(Policy = StaffPolicies.ManageLeads)]
+@using System.Globalization
+@using LlanSys.Web.Application.Features.Leads.Public.SubmitLead
+@using LlanSys.Web.Domain.Features.Leads
+@using LlanSys.Web.Infrastructure.Features.Identity
+@using LlanSys.Web.Persistence.DataContext
+@using Microsoft.EntityFrameworkCore
+@inject IDbContextFactory<ApplicationDBContext> ContextFactory
+
+<PageTitle>Inbox | LlanSys admin</PageTitle>
+
+<div class="admin-head">
+    <h1>Inbox</h1>
+    <form method="get" class="filters">
+        <select name="type" aria-label="Form type">
+            <option value="">All forms</option>
+            @foreach (var t in Enum.GetValues<LeadType>())
+            {
+                <option value="@t" selected="@(Type == t.ToString())">@SubmitLead.Label(t)</option>
+            }
+        </select>
+        <select name="status" aria-label="Status">
+            <option value="open" selected="@(Status is null or "open")">Open</option>
+            <option value="all" selected="@(Status == "all")">All</option>
+            @foreach (var s in Enum.GetValues<LeadStatus>())
+            {
+                <option value="@s" selected="@(Status == s.ToString())">@s</option>
+            }
+        </select>
+        <button type="submit" class="btn btn-secondary btn-sm">Filter</button>
+    </form>
+</div>
+
+@if (rows.Count == 0)
+{
+    <div class="admin-panel"><p class="muted">Nothing here.</p></div>
+}
+else
+{
+    <div class="table-wrap">
+        <table class="admin-table">
+            <thead><tr><th>Received</th><th>Reference</th><th>Form</th><th>From</th><th>About</th><th>Status</th><th>Owner</th></tr></thead>
+            <tbody>
+                @foreach (var r in rows)
+                {
+                    <tr>
+                        <td class="small">@r.ReceivedAt.ToLocalTime().ToString("d MMM HH:mm", CultureInfo.InvariantCulture)</td>
+                        <td><a href="admin/leads/@r.Id"><strong>@r.Reference</strong></a></td>
+                        <td><span class="pill @(r.Type == LeadType.Support ? "warn" : r.Type == LeadType.PrivacyRequest ? "bad" : "info")">@SubmitLead.Label(r.Type)</span></td>
+                        <td>@(string.IsNullOrEmpty(r.Name) ? r.Email : r.Name)<br /><span class="muted small">@r.Organisation</span></td>
+                        <td class="small">@(r.Subject ?? Trim(r.Message))</td>
+                        <td><span class="pill @(r.Status == LeadStatus.New ? "warn" : r.Status == LeadStatus.Closed ? "good" : null)">@r.Status</span></td>
+                        <td class="small">@(r.AssignedTo ?? "—")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private sealed record Row(Guid Id, string Reference, LeadType Type, string Name, string Email, string? Organisation, string? Subject, string? Message, LeadStatus Status, string? AssignedTo, DateTimeOffset ReceivedAt);
+
+    [SupplyParameterFromQuery] private string? Type { get; set; }
+
+    [SupplyParameterFromQuery] private string? Status { get; set; }
+
+    private List<Row> rows = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        await using var db = await ContextFactory.CreateDbContextAsync();
+        var query = db.Leads.AsNoTracking();
+
+        if (Enum.TryParse<LeadType>(Type, out var type))
+        {
+            query = query.Where(l => l.Type == type);
+        }
+
+        if (Enum.TryParse<LeadStatus>(Status, out var status))
+        {
+            query = query.Where(l => l.Status == status);
+        }
+        else if (Status != "all")
+        {
+            query = query.Where(l => l.Status != LeadStatus.Closed);
+        }
+
+        rows = await query.OrderByDescending(l => l.ReceivedAt).Take(300)
+            .Select(l => new Row(l.Id, l.Reference, l.Type, l.Name, l.Email, l.Organisation, l.Subject, l.Message, l.Status, l.AssignedTo, l.ReceivedAt))
+            .ToListAsync();
+    }
+
+    private static string? Trim(string? text) => text is null || text.Length <= 80 ? text : text[..80] + "…";
+}

@@ -4,6 +4,7 @@
 @inject RequestTrial Handler
 @inject GetProductDetail ProductQuery
 @inject NavigationManager Navigation
+@inject LlanSys.Web.SharedKernel.Security.FormGuard Guard
 
 <SeoMetadata Title="@($"{Heading} | LlanSys")" Description="Request a free trial or a guided demo of LlanSys software." Robots="noindex" />
 
@@ -60,9 +61,12 @@
 
                 <label>Anything we should know? (optional) <InputTextArea @bind-Value="Model.Notes" rows="3" /></label>
 
+                <input type="hidden" name="Model.FormToken" value="@Model!.FormToken" />
                 <div class="hp" aria-hidden="true">
                     <label>Website <InputText @bind-Value="Model.Website" tabindex="-1" autocomplete="off" /></label>
                 </div>
+
+                <CaptchaWidget />
 
                 <button type="submit" class="btn btn-primary">@(IsTrial ? "Start my free trial" : "Request a call")</button>
                 <p class="muted small">We use these details only to respond to your request. See our <a href="privacy">privacy notice</a>.</p>
@@ -72,6 +76,8 @@
 </section>
 
 @code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
     [Parameter] public string Slug { get; set; } = string.Empty;
 
     [SupplyParameterFromQuery(Name = "source")] public string? SourceQuery { get; set; }
@@ -91,6 +97,7 @@
         Model ??= new RequestTrialRequest
         {
             ProductSlug = Slug,
+            FormToken = Guard.IssueToken(),
             Source = string.Equals(SourceQuery, "sales", StringComparison.OrdinalIgnoreCase) ? TrialSource.Sales : TrialSource.Trial
         };
 
@@ -108,7 +115,8 @@
     private async Task SubmitAsync()
     {
         Model!.ProductSlug = Slug;
-        var response = await Handler.HandleAsync(Model, CancellationToken.None);
+        var token = HttpContext.Request.HasFormContentType ? HttpContext.Request.Form["cf-turnstile-response"].ToString() : null;
+        var response = await Handler.HandleAsync(Model, token, HttpContext.Connection.RemoteIpAddress, CancellationToken.None);
         if (response.IsSuccess)
         {
             result = response.Data;
@@ -116,6 +124,7 @@
         else
         {
             error = response.Message;
+            Model.FormToken = Guard.IssueToken();
         }
     }
 }

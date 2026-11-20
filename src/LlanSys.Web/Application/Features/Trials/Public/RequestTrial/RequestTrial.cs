@@ -1,9 +1,12 @@
+using System.Net;
 using FluentValidation;
+using LlanSys.Web.Application.Features.Notifications.Common;
 using LlanSys.Web.Domain.Features.Products;
 using LlanSys.Web.Domain.Features.Trials;
 using LlanSys.Web.Domain.Shared;
 using LlanSys.Web.Persistence.DataContext;
 using LlanSys.Web.SharedKernel.Responses;
+using LlanSys.Web.SharedKernel.Security;
 using Microsoft.EntityFrameworkCore;
 
 namespace LlanSys.Web.Application.Features.Trials.Public.RequestTrial;
@@ -28,6 +31,12 @@ public sealed class RequestTrialRequest
     }
 
     public string? Notes
+    {
+        get; set;
+    }
+
+    /// <summary>Signed "form shown at" stamp from FormGuard.</summary>
+    public string? FormToken
     {
         get; set;
     }
@@ -59,10 +68,17 @@ public sealed record RequestTrialResult(string ProductName, TrialSource Source);
 public sealed class RequestTrial(
     IDbContextFactory<ApplicationDBContext> contextFactory,
     IValidator<RequestTrialRequest> validator,
+    ICaptchaVerifier captcha,
+    FormGuard formGuard,
+    IConfiguration configuration,
     TimeProvider clock,
     ILogger<RequestTrial> logger)
 {
-    public async Task<AppResponse<RequestTrialResult>> HandleAsync(RequestTrialRequest request, CancellationToken cancellationToken)
+    public async Task<AppResponse<RequestTrialResult>> HandleAsync(
+        RequestTrialRequest request,
+        string? captchaToken,
+        IPAddress? remoteIp,
+        CancellationToken cancellationToken)
     {
         var validation = await validator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
@@ -90,7 +106,18 @@ public sealed class RequestTrial(
             return AppResponses.Success(new RequestTrialResult(product.Name, source));
         }
 
-        db.TrialRequests.Add(TrialRequest.Submit(
+        if (formGuard.Check(request.FormToken) != FormGuardResult.Ok)
+        {
+            return AppResponses.Failure<RequestTrialResult>(new("trial.form_expired", "This form has expired or was sent too quickly. Please send it again."));
+        }
+
+        if (!await captcha.VerifyAsync(captchaToken, remoteIp, cancellationToken))
+        {
+            return AppResponses.Failure<RequestTrialResult>(new("trial.captcha", "Please complete the security check and send again."));
+        }
+
+        var now = clock.GetUtcNow();
+        var trial = TrialRequest.Submit(
             product.Id,
             request.CompanyName,
             request.ContactName,
@@ -99,12 +126,54 @@ public sealed class RequestTrial(
             request.OrganisationSize,
             source,
             request.Notes,
-            clock.GetUtcNow()));
+            now);
+        db.TrialRequests.Add(trial);
+        QueueEmails(db, trial, product.Name, source, now);
 
+        // The request and its emails are saved together: if mail is down, the emails wait in the outbox.
         await db.SaveChangesAsync(cancellationToken);
         RequestTrialLog.Received(logger, product.Name, source);
 
         return AppResponses.Success(new RequestTrialResult(product.Name, source));
+    }
+
+    private void QueueEmails(ApplicationDBContext db, TrialRequest trial, string productName, TrialSource source, DateTimeOffset now)
+    {
+        var kind = source == TrialSource.Trial ? "free trial" : "sales / waitlist request";
+        var staff = configuration["Email:StaffNotificationAddress"];
+        var origin = (configuration["PublicSite:PublicOrigin"] ?? string.Empty).TrimEnd('/');
+
+        if (!string.IsNullOrWhiteSpace(staff))
+        {
+            db.OutboxEmails.Add(EmailTemplates.StaffAlert(
+                "trial.staff",
+                staff,
+                $"New {productName} {kind}: {trial.CompanyName}",
+                [
+                    ("Product", productName),
+                    ("Type", kind),
+                    ("Organisation", trial.CompanyName),
+                    ("Size", trial.OrganisationSize.ToString()),
+                    ("Contact", trial.ContactName),
+                    ("Email", trial.ContactEmail),
+                    ("Phone", trial.ContactPhone),
+                    ("Notes", trial.Notes)
+                ],
+                $"{origin}/admin/trials",
+                trial.ContactEmail,
+                now));
+        }
+
+        db.OutboxEmails.Add(EmailTemplates.Acknowledgement(
+            "trial.ack",
+            trial.ContactEmail,
+            trial.ContactName,
+            source == TrialSource.Trial ? $"Your {productName} free trial request" : $"Thanks for your interest in {productName}",
+            $"TR-{trial.Id.ToString("N")[^6..].ToUpperInvariant()}",
+            source == TrialSource.Trial
+                ? $"We'll set up your {productName} trial and email your sign-in details within one working day."
+                : $"A member of our team will contact you within one working day about {productName}.",
+            now));
     }
 }
 
