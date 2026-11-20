@@ -179,6 +179,10 @@
                 <button type="submit" class="btn btn-primary">@Copy.Button</button>
                 <p class="muted small">We use your details only to respond to you. See our <a href="privacy">privacy notice</a>.</p>
             </EditForm>
+            @if (Type == LeadType.Enquiry)
+            {
+                <div style="margin-top:28px"><CompanyContact /></div>
+            }
         }
     </div>
 </section>

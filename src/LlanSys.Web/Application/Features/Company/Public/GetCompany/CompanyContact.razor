@@ -1,0 +1,59 @@
+@inject GetCompany Company
+
+@* Company contact details from Admin > Company. Missing details are simply left out; nothing is invented. *@
+@if (Variant == "footer")
+{
+    @if (details.Phone is not null)
+    {
+        <a href="tel:@details.Phone.Replace(" ", string.Empty, StringComparison.Ordinal)">@details.Phone</a>
+    }
+    @if (details.Email is not null)
+    {
+        <a href="mailto:@details.Email">@details.Email</a>
+    }
+    @if (details.SocialLinks.Count > 0)
+    {
+        <span class="social-links">
+            @foreach (var link in details.SocialLinks)
+            {
+                <a href="@link.Value" rel="noopener" target="_blank">@link.Key</a>
+            }
+        </span>
+    }
+}
+else if (details.HasContact)
+{
+    <div class="admin-panel contact-card">
+        <h2>Reach us directly</h2>
+        @if (details.Phone is not null)
+        {
+            <p><strong>Phone</strong><br /><a href="tel:@details.Phone.Replace(" ", string.Empty, StringComparison.Ordinal)">@details.Phone</a></p>
+        }
+        @if (details.Email is not null)
+        {
+            <p><strong>Email</strong><br /><a href="mailto:@details.Email">@details.Email</a></p>
+        }
+        @if (details.Address is not null)
+        {
+            <p><strong>Office</strong><br /><span style="white-space:pre-line">@details.Address</span>
+                @if (details.MapLink is not null)
+                {
+                    <br /><a href="@details.MapLink" rel="noopener" target="_blank">Get directions</a>
+                }
+            </p>
+        }
+        @if (details.OfficeHours is not null)
+        {
+            <p><strong>Hours</strong><br />@details.OfficeHours</p>
+        }
+    </div>
+}
+
+@code {
+    /// <summary>"footer" for the site footer, otherwise the contact-page card.</summary>
+    [Parameter] public string Variant { get; set; } = "card";
+
+    private PublicCompanyDetails details = PublicCompanyDetails.Empty;
+
+    protected override async Task OnInitializedAsync() => details = await Company.DetailsAsync(CancellationToken.None);
+}

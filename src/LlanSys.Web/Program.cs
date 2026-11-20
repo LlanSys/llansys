@@ -2,6 +2,7 @@ using LlanSys.Web.Application.Extensions;
 using LlanSys.Web.Infrastructure.Features.Captcha;
 using LlanSys.Web.Infrastructure.Features.Email;
 using LlanSys.Web.Infrastructure.Features.Identity;
+using LlanSys.Web.Infrastructure.Features.Media;
 using LlanSys.Web.Persistence;
 using LlanSys.Web.SharedKernel.Components.Hosting;
 using LlanSys.Web.SharedKernel.Security;
@@ -40,6 +41,7 @@ builder.Services.AddRequestRateLimiting(builder.Configuration);
 builder.Services.AddSingleton<FormGuard>();
 builder.Services.AddEmail(builder.Configuration, builder.Environment);
 builder.Services.AddCaptcha(builder.Configuration, builder.Environment);
+builder.Services.AddMedia(builder.Configuration);
 
 if (builder.Environment.IsProduction() && string.IsNullOrWhiteSpace(builder.Configuration["Platform:IpHashPepper"]))
 {
@@ -79,6 +81,7 @@ app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new() { Predicate = r => r.Tags.Contains("ready") });
 app.MapAccountEndpoints();
 app.MapCspReportEndpoint();
+app.MapMediaEndpoint();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

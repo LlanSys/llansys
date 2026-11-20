@@ -49,6 +49,7 @@ public static class StaffPolicies
     public const string Staff = "Staff";
 
     public const string ManageContent = StaffPermissions.ProductsEdit;
+    public const string EditContent = StaffPermissions.ContentEdit;
     public const string ManageLeads = StaffPermissions.LeadsManage;
     public const string ManageTrials = StaffPermissions.TrialsManage;
     public const string ManageEmail = StaffPermissions.EmailManage;

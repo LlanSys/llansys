@@ -1,0 +1,165 @@
+@page "/admin/company"
+@layout AdminLayout
+@rendermode InteractiveServer
+@attribute [Authorize(Policy = StaffPolicies.EditContent)]
+@using LlanSys.Web.Domain.Features.Company
+@using LlanSys.Web.Infrastructure.Features.Identity
+@inject EditCompany Operations
+
+<PageTitle>Company | LlanSys admin</PageTitle>
+
+<StaffErrorBoundary>
+    <h1>Company and About page</h1>
+    <p class="muted">Anything left empty shows as "Coming soon" or is hidden on the website. Nothing is filled in for you.</p>
+
+    @if (message is not null)
+    {
+        <div class="alert @(ok ? "alert-ok" : "alert-error")" role="status">@message</div>
+    }
+
+    @if (details is not null && profile is not null)
+    {
+        <div class="admin-panel admin-form">
+            <h2>Contact and registration</h2>
+            <div class="admin-grid">
+                <label>Registered name <input @bind="details.LegalName" maxlength="150" /></label>
+                <label>Trading name <input @bind="details.TradingName" maxlength="150" /></label>
+                <label>Registration number <input @bind="details.RegistrationNumber" maxlength="60" /></label>
+                <label>Phone <input @bind="details.Phone" maxlength="40" /></label>
+                <label>Email <input type="email" @bind="details.Email" maxlength="254" /></label>
+                <label>Office hours <input @bind="details.OfficeHours" maxlength="200" placeholder="Mon–Fri, 8am–5pm" /></label>
+                <label class="wide">Office address <textarea rows="3" @bind="details.Address" maxlength="400"></textarea></label>
+                <label class="wide">"Get directions" link (https://…) <input @bind="details.MapLink" maxlength="500" /></label>
+            </div>
+            <h3 style="margin-top:14px">Social links (https://…)</h3>
+            <div class="admin-grid">
+                @foreach (var network in CompanyDetails.SocialNetworks)
+                {
+                    <label>@network <input value="@(details.SocialLinks.GetValueOrDefault(network))" @onchange="e => details.SocialLinks[network] = e.Value?.ToString() ?? string.Empty" /></label>
+                }
+            </div>
+            <div class="actions"><button class="btn btn-primary btn-sm" @onclick="SaveDetailsAsync">Save contact details</button></div>
+        </div>
+
+        <div class="admin-panel admin-form">
+            <h2>About page</h2>
+            <RichTextEditor Label="Our story" @bind-Value="profile.StoryHtml" />
+            <div class="admin-grid" style="margin-top:12px">
+                <label>Mission <textarea rows="3" @bind="profile.Mission" maxlength="600"></textarea></label>
+                <label>Vision <textarea rows="3" @bind="profile.Vision" maxlength="600"></textarea></label>
+            </div>
+            <h3 style="margin-top:14px">Values</h3>
+            @foreach (var value in profile.Values)
+            {
+                <div class="row-editor">
+                    <input @bind="value.Title" placeholder="Value" aria-label="Value title" maxlength="80" />
+                    <textarea rows="2" @bind="value.Description" placeholder="What it means" aria-label="Value description" maxlength="300"></textarea>
+                    <button class="btn btn-sm btn-secondary" @onclick="() => profile.Values.Remove(value)">Remove</button>
+                </div>
+            }
+            <button class="btn btn-sm btn-secondary" @onclick="() => profile.Values.Add(new())">+ Add value</button>
+            <div class="actions"><button class="btn btn-primary btn-sm" @onclick="SaveProfileAsync">Save About page</button></div>
+        </div>
+
+        <div class="admin-panel admin-form">
+            <h2>Team</h2>
+            @foreach (var member in team)
+            {
+                <div class="image-row">
+                    @if (member.PhotoUrl is not null)
+                    {
+                        <img src="@member.PhotoUrl" alt="" width="90" height="90" />
+                    }
+                    <div class="admin-grid" style="flex:1">
+                        <label>Name <input @bind="member.Name" maxlength="120" /></label>
+                        <label>Role <input @bind="member.Role" maxlength="120" /></label>
+                        <label class="wide">Short bio <textarea rows="2" @bind="member.Bio" maxlength="1000"></textarea></label>
+                        <label>Order <input type="number" @bind="member.DisplayOrder" /></label>
+                        <label class="check"><input type="checkbox" @bind="member.IsPublished" /> Show on the website</label>
+                    </div>
+                    <div class="image-row-actions" style="flex-direction:column;align-items:stretch">
+                        <ImageUpload Profile="ImageProfile.Portrait" UploadedBy="@actor" OnUploaded="img => SetPhoto(member, img)" />
+                        @if (member.PhotoMediaId is not null)
+                        {
+                            <button class="btn btn-sm btn-secondary" @onclick="() => { member.PhotoMediaId = null; member.PhotoUrl = null; }">Remove photo</button>
+                        }
+                        <button class="btn btn-sm btn-primary" @onclick="() => SaveMemberAsync(member)">Save</button>
+                        @if (member.Id is not null)
+                        {
+                            <button class="btn btn-sm btn-secondary" @onclick="() => DeleteMemberAsync(member)">Delete</button>
+                        }
+                    </div>
+                </div>
+            }
+            <button class="btn btn-sm btn-secondary" @onclick="AddMember">+ Add team member</button>
+        </div>
+    }
+</StaffErrorBoundary>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private CompanyDetailsModel? details;
+    private CompanyProfileModel? profile;
+    private List<TeamMemberModel> team = [];
+    private string actor = string.Empty;
+    private string? message;
+    private bool ok;
+
+    protected override async Task OnInitializedAsync()
+    {
+        actor = (await AuthState).User.Identity?.Name ?? "unknown";
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        details = await Operations.LoadDetailsAsync(CancellationToken.None);
+        profile = await Operations.LoadProfileAsync(CancellationToken.None);
+        team = [.. await Operations.ListTeamAsync(CancellationToken.None)];
+    }
+
+    private async Task SaveDetailsAsync()
+    {
+        Show(await Operations.SaveDetailsAsync(details!, CancellationToken.None));
+        details = await Operations.LoadDetailsAsync(CancellationToken.None);
+    }
+
+    private async Task SaveProfileAsync()
+    {
+        Show(await Operations.SaveProfileAsync(profile!, CancellationToken.None));
+        if (ok)
+        {
+            profile = await Operations.LoadProfileAsync(CancellationToken.None);
+        }
+    }
+
+    private void AddMember() => team.Add(new TeamMemberModel { DisplayOrder = (team.Count + 1) * 10 });
+
+    private static void SetPhoto(TeamMemberModel member, UploadedImage image)
+    {
+        member.PhotoMediaId = image.Id;
+        member.PhotoUrl = image.Url;
+    }
+
+    private async Task SaveMemberAsync(TeamMemberModel member)
+    {
+        Show(await Operations.SaveTeamMemberAsync(member, CancellationToken.None));
+        if (ok)
+        {
+            team = [.. await Operations.ListTeamAsync(CancellationToken.None)];
+        }
+    }
+
+    private async Task DeleteMemberAsync(TeamMemberModel member)
+    {
+        Show(await Operations.DeleteTeamMemberAsync(member.Id!.Value, CancellationToken.None));
+        team = [.. await Operations.ListTeamAsync(CancellationToken.None)];
+    }
+
+    private void Show(LlanSys.Web.SharedKernel.Responses.AppResponse<bool> response)
+    {
+        ok = response.IsSuccess;
+        message = response.Message;
+    }
+}

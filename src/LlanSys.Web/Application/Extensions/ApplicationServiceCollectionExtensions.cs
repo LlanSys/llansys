@@ -1,4 +1,10 @@
 using FluentValidation;
+using LlanSys.Web.Application.Features.Company.Admin.EditCompany;
+using LlanSys.Web.Application.Features.Company.Public.GetCompany;
+using LlanSys.Web.Application.Features.Legal.Admin.EditLegal;
+using LlanSys.Web.Application.Features.Legal.Public.GetLegal;
+using LlanSys.Web.Application.Features.Proof.Admin.EditProof;
+using LlanSys.Web.Application.Features.Proof.Public.GetProof;
 using LlanSys.Web.Application.Features.Leads.Admin.WorkLead;
 using LlanSys.Web.Application.Features.Leads.Public.SubmitLead;
 using LlanSys.Web.Application.Features.Products.Admin.SaveProduct;
@@ -43,6 +49,14 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ChangeStaffAccess>();
         services.AddScoped<ManageRoles>();
         services.AddScoped<AccountRecovery>();
+
+        // Company content, legal pages, testimonials and case studies
+        services.AddScoped<EditCompany>();
+        services.AddScoped<GetCompany>();
+        services.AddScoped<EditLegal>();
+        services.AddScoped<GetLegal>();
+        services.AddScoped<EditProof>();
+        services.AddScoped<GetProof>();
 
         return services;
     }

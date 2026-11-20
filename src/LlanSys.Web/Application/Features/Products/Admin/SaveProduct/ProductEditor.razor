@@ -7,6 +7,7 @@
 @using LlanSys.Web.Domain.Shared
 @using LlanSys.Web.Infrastructure.Features.Identity
 @inject SaveProduct Handler
+@using LlanSys.Web.Application.Features.Media.Common
 @inject NavigationManager Navigation
 
 <PageTitle>@(Id is null ? "New product" : model?.Name) | LlanSys admin</PageTitle>
@@ -127,7 +128,15 @@ else if (model is not null)
 
         <div class="admin-panel">
             <h2>Pricing</h2>
-            <p class="muted small">Leave the price empty for "Talk to us". 0 shows as "Free".</p>
+            <label style="max-width:420px">
+                On the website
+                <InputSelect @bind-Value="model.PricingDisplay">
+                    <option value="@PricingDisplay.ConfirmedAtLaunch">Show tiers, marked "confirmed at launch"</option>
+                    <option value="@PricingDisplay.ShowPrices">Show prices as final</option>
+                    <option value="@PricingDisplay.TalkToUs">Hide prices, show "Talk to us"</option>
+                </InputSelect>
+            </label>
+            <p class="muted small">Leave a tier's price empty for "Talk to us". 0 shows as "Free".</p>
             @foreach (var row in model.PricingTiers)
             {
                 <div class="admin-grid" style="border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px">
@@ -157,6 +166,33 @@ else if (model is not null)
         </div>
 
         <div class="admin-panel">
+            <h2>Screenshots</h2>
+            <p class="muted small">Shown as a gallery on the product page; the hero image appears at the top. Up to @Product.MaxImages.</p>
+            @if (model.Images.Count < Product.MaxImages)
+            {
+                <ImageUpload Profile="ImageProfile.Screenshot" Multiple="true" MaxFiles="@(Product.MaxImages - model.Images.Count)" UploadedBy="@actorEmail" OnUploaded="AddImage" />
+            }
+            @for (var i = 0; i < model.Images.Count; i++)
+            {
+                var index = i;
+                var image = model.Images[index];
+                <div class="image-row">
+                    <img src="@image.Url" alt="" width="120" />
+                    <div class="admin-grid" style="flex:1">
+                        <label>Description for screen readers (alt text) <InputText @bind-Value="image.Alt" maxlength="200" /></label>
+                        <label>Caption (optional) <InputText @bind-Value="image.Caption" maxlength="200" /></label>
+                    </div>
+                    <div class="image-row-actions">
+                        <label class="check"><input type="radio" name="hero" checked="@image.IsHero" @onchange="() => SetHero(index)" /> Hero</label>
+                        <button type="button" class="btn btn-sm btn-secondary" disabled="@(index == 0)" @onclick="() => Move(index, -1)" aria-label="Move up">&uarr;</button>
+                        <button type="button" class="btn btn-sm btn-secondary" disabled="@(index == model.Images.Count - 1)" @onclick="() => Move(index, 1)" aria-label="Move down">&darr;</button>
+                        <button type="button" class="btn btn-sm btn-secondary" @onclick="() => model.Images.RemoveAt(index)">Remove</button>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <div class="admin-panel">
             <h2>Search engines</h2>
             <div class="admin-grid">
                 <label class="wide">SEO title (max 70, optional) <InputText @bind-Value="model.SeoTitle" /></label>
@@ -181,6 +217,30 @@ else if (model is not null)
     [Parameter] public Guid? Id { get; set; }
 
     private ProductEditorModel? model;
+
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private string actorEmail = string.Empty;
+
+    private void AddImage(UploadedImage uploaded)
+    {
+        model!.Images.Add(new ProductEditorModel.ImageRow { MediaId = uploaded.Id, Url = uploaded.Url, IsHero = model.Images.Count == 0 });
+    }
+
+    private void SetHero(int index)
+    {
+        for (var i = 0; i < model!.Images.Count; i++)
+        {
+            model.Images[i].IsHero = i == index;
+        }
+    }
+
+    private void Move(int index, int offset)
+    {
+        var item = model!.Images[index];
+        model.Images.RemoveAt(index);
+        model.Images.Insert(index + offset, item);
+    }
     private bool notFound;
     private bool saving;
     private bool succeeded;
@@ -189,6 +249,7 @@ else if (model is not null)
 
     protected override async Task OnParametersSetAsync()
     {
+        actorEmail = (await AuthState).User.Identity?.Name ?? "unknown";
         if (Id is { } id)
         {
             model = await Handler.LoadAsync(id, CancellationToken.None);

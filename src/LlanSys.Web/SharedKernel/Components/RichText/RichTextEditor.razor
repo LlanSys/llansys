@@ -1,0 +1,71 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@* Interactive Server only (admin editors). Value is editor HTML; it is sanitised by the operation that saves it. *@
+<div class="rich-editor">
+    @if (Label is not null)
+    {
+        <span class="rich-editor-label">@Label</span>
+    }
+    @if (failed)
+    {
+        <p class="form-error">The editor could not load. Reload the page before editing this text.</p>
+    }
+    <div @ref="host" class="rich-editor-host"></div>
+</div>
+
+@code {
+    [Parameter] public string? Label { get; set; }
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    private ElementReference host;
+    private IJSObjectReference? module;
+    private DotNetObjectReference<RichTextEditor>? self;
+    private bool failed;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            self = DotNetObjectReference.Create(this);
+            module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/rich-text.js");
+            await module.InvokeVoidAsync("create", host, Value ?? string.Empty, self);
+        }
+        catch (JSException)
+        {
+            failed = true;
+            StateHasChanged();
+        }
+    }
+
+    [JSInvokable]
+    public Task Changed(string html)
+    {
+        Value = html;
+        return ValueChanged.InvokeAsync(html);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (module is not null)
+            {
+                await module.InvokeVoidAsync("dispose", host);
+                await module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser tab is already gone.
+        }
+
+        self?.Dispose();
+    }
+}

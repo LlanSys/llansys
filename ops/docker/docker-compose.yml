@@ -63,6 +63,8 @@ services:
       PublicSite__PublicOrigin: http://localhost:${LLANSYS_WEB_PORT:-5080}
       Seed__ProductCatalogue: "true"
       DataProtection__KeysPath: /keys     # keeps staff signed in across container rebuilds
+      Media__Provider: Local              # S3 in production: Media__Provider=S3 plus Media__S3__* settings
+      Media__LocalPath: /media
       # Mail goes to Mailpit (http://localhost:8025). Production switches provider by setting Email__Provider.
       Email__Provider: Smtp
       Email__Smtp__Host: mailpit
@@ -77,6 +79,7 @@ services:
       Platform__IpHashPepper: local-docker-only
     volumes:
       - dp-keys:/keys
+      - media:/media
     depends_on:
       db:
         condition: service_healthy
@@ -92,3 +95,4 @@ services:
 volumes:
   db-data:
   dp-keys:
+  media:

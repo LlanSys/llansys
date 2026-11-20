@@ -24,6 +24,9 @@ public sealed class LlanSysWebFactory : WebApplicationFactory<Program>, IAsyncLi
     public const string AdminEmail = "admin@llansys.test";
     public const string StaffInbox = "team@llansys.test";
 
+    /// <summary>Uploaded files for this test run; deleted afterwards.</summary>
+    public static readonly string MediaFolder = Path.Combine(Path.GetTempPath(), "llansys-tests-media-" + Guid.NewGuid().ToString("N"));
+
     // Same major version as the compose stack and production (ADR-0001).
     private readonly PostgreSqlContainer database = new PostgreSqlBuilder("postgres:17")
         .WithDatabase("llansys_tests")
@@ -48,6 +51,8 @@ public sealed class LlanSysWebFactory : WebApplicationFactory<Program>, IAsyncLi
 
         // Tests drive the outbox themselves (no background worker) and inspect what was queued.
         Environment.SetEnvironmentVariable("Email__WorkerEnabled", "false");
+        Environment.SetEnvironmentVariable("Media__LocalPath", MediaFolder);
+        Environment.SetEnvironmentVariable("Media__CleanupEnabled", "false");
         Environment.SetEnvironmentVariable("Email__StaffNotificationAddress", StaffInbox);
     }
 
@@ -55,6 +60,10 @@ public sealed class LlanSysWebFactory : WebApplicationFactory<Program>, IAsyncLi
     {
         await base.DisposeAsync();
         await database.DisposeAsync();
+        if (Directory.Exists(MediaFolder))
+        {
+            Directory.Delete(MediaFolder, recursive: true);
+        }
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)

@@ -1,4 +1,5 @@
 using FluentValidation;
+using LlanSys.Web.Application.Features.Media.Common;
 using LlanSys.Web.Domain.Features.Products;
 using LlanSys.Web.Domain.Shared;
 using LlanSys.Web.Persistence.DataContext;
@@ -58,6 +59,32 @@ public sealed class ProductEditorModel
     public List<ModuleRow> Modules { get; set; } = [];
     public List<PricingRow> PricingTiers { get; set; } = [];
     public List<FaqRow> Faqs { get; set; } = [];
+
+    public List<ImageRow> Images { get; set; } = [];
+
+    public PricingDisplay PricingDisplay { get; set; } = PricingDisplay.ConfirmedAtLaunch;
+
+    public sealed class ImageRow
+    {
+        public Guid MediaId
+        {
+            get; set;
+        }
+
+        public string Url { get; set; } = string.Empty;
+
+        public string Alt { get; set; } = string.Empty;
+
+        public string? Caption
+        {
+            get; set;
+        }
+
+        public bool IsHero
+        {
+            get; set;
+        }
+    }
 
     public sealed class FeatureRow
     {
@@ -127,6 +154,13 @@ public sealed class ProductEditorValidator : AbstractValidator<ProductEditorMode
             f.RuleFor(x => x.Name).NotEmpty().WithMessage("Every pricing tier needs a name.").MaximumLength(60);
             f.RuleFor(x => x.MonthlyPriceKes).GreaterThanOrEqualTo(0).When(x => x.MonthlyPriceKes.HasValue);
         });
+        RuleFor(m => m.Images.Count).LessThanOrEqualTo(Product.MaxImages).WithMessage($"Use at most {Product.MaxImages} images.");
+        RuleForEach(m => m.Images).ChildRules(i =>
+        {
+            i.RuleFor(x => x.Alt).NotEmpty().WithMessage("Every image needs a short description (alt text) for screen readers.").MaximumLength(200);
+            i.RuleFor(x => x.Caption).MaximumLength(200);
+        });
+        RuleFor(m => m.PricingDisplay).IsInEnum();
         RuleForEach(m => m.Faqs).ChildRules(f =>
         {
             f.RuleFor(x => x.Question).NotEmpty().WithMessage("Every FAQ needs a question.").MaximumLength(200);
@@ -174,7 +208,9 @@ public sealed class SaveProduct(
                 Includes = string.Join('\n', t.Includes),
                 Highlighted = t.Highlighted
             })],
-            Faqs = [.. p.Faqs.Select(f => new ProductEditorModel.FaqRow { Question = f.Question, Answer = f.Answer })]
+            Faqs = [.. p.Faqs.Select(f => new ProductEditorModel.FaqRow { Question = f.Question, Answer = f.Answer })],
+            Images = [.. p.Images.Select(i => new ProductEditorModel.ImageRow { MediaId = i.MediaId, Url = i.Url, Alt = i.Alt, Caption = i.Caption, IsHero = i.IsHero })],
+            PricingDisplay = p.PricingDisplay
         };
     }
 
@@ -253,6 +289,14 @@ public sealed class SaveProduct(
                 [.. t.Includes.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)],
                 t.Highlighted)),
             model.Faqs.Select(f => new ProductFaq(f.Question.Trim(), f.Answer.Trim())));
+        product.SetImages(model.Images.Select(i => new ProductImage(i.MediaId, i.Url, i.Alt.Trim(), string.IsNullOrWhiteSpace(i.Caption) ? null : i.Caption.Trim(), i.IsHero)));
+        product.SetPricingDisplay(model.PricingDisplay);
+
+        // The product's images are attached in this same transaction; ones removed in the editor are released.
+        if (!await MediaUploads.SyncAsync(db, MediaOwners.Product, product.Id, [.. model.Images.Select(i => i.MediaId)], now, cancellationToken))
+        {
+            return AppResponses.Failure<ProductEditorModel>(new("product.media", "One of the images is no longer available. Upload it again."));
+        }
 
         try
         {

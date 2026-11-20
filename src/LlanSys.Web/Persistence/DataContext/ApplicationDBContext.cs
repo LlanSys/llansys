@@ -1,6 +1,10 @@
+using LlanSys.Web.Domain.Features.Company;
 using LlanSys.Web.Domain.Features.Leads;
+using LlanSys.Web.Domain.Features.Legal;
+using LlanSys.Web.Domain.Features.Media;
 using LlanSys.Web.Domain.Features.Notifications;
 using LlanSys.Web.Domain.Features.Products;
+using LlanSys.Web.Domain.Features.Proof;
 using LlanSys.Web.Domain.Features.Staff;
 using LlanSys.Web.Domain.Features.Trials;
 using LlanSys.Web.Infrastructure.Features.Identity;
@@ -19,6 +23,20 @@ public sealed class ApplicationDBContext(DbContextOptions<ApplicationDBContext> 
     public DbSet<OutboxEmail> OutboxEmails => Set<OutboxEmail>();
 
     public DbSet<StaffChange> StaffChanges => Set<StaffChange>();
+
+    public DbSet<MediaFile> MediaFiles => Set<MediaFile>();
+
+    public DbSet<CompanyDetails> CompanyDetails => Set<CompanyDetails>();
+
+    public DbSet<CompanyProfile> CompanyProfiles => Set<CompanyProfile>();
+
+    public DbSet<TeamMember> TeamMembers => Set<TeamMember>();
+
+    public DbSet<LegalDocument> LegalDocuments => Set<LegalDocument>();
+
+    public DbSet<Testimonial> Testimonials => Set<Testimonial>();
+
+    public DbSet<CaseStudy> CaseStudies => Set<CaseStudy>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

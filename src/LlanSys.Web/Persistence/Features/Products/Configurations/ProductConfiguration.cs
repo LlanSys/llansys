@@ -30,5 +30,7 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.Modules).HasColumnType("jsonb");
         builder.Property(p => p.PricingTiers).HasColumnType("jsonb");
         builder.Property(p => p.Faqs).HasColumnType("jsonb");
+        builder.Property(p => p.Images).HasColumnType("jsonb");
+        builder.Property(p => p.PricingDisplay).HasConversion<string>().HasMaxLength(24);
     }
 }

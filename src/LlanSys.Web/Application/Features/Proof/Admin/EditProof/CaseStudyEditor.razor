@@ -1,0 +1,160 @@
+@page "/admin/case-studies/new"
+@page "/admin/case-studies/{Id:guid}"
+@layout AdminLayout
+@rendermode InteractiveServer
+@attribute [Authorize(Policy = StaffPolicies.EditContent)]
+@using System.Globalization
+@using LlanSys.Web.Domain.Features.Proof
+@using LlanSys.Web.Infrastructure.Features.Identity
+@inject EditProof Operations
+@inject GetProducts ProductsQuery
+@inject NavigationManager Navigation
+
+<PageTitle>@(Id is null ? "New case study" : model?.Title) | LlanSys admin</PageTitle>
+
+<StaffErrorBoundary>
+    @if (notFound)
+    {
+        <h1>Case study not found</h1>
+        <a href="admin/case-studies">Back to case studies</a>
+    }
+    else if (model is not null)
+    {
+        <div class="admin-head">
+            <div>
+                <a href="admin/case-studies" class="small">← Case studies</a>
+                <h1>@(Id is null ? "New case study" : model.Title)</h1>
+            </div>
+            @if (model.IsPublished)
+            {
+                <a class="btn btn-secondary btn-sm" href="case-studies/@model.Slug" target="_blank">View on site ↗</a>
+            }
+        </div>
+
+        @if (message is not null)
+        {
+            <div class="alert @(ok ? "alert-ok" : "alert-error")" role="status">@message</div>
+        }
+
+        <div class="admin-panel admin-form">
+            <div class="admin-grid">
+                <label>Title <input @bind="model.Title" maxlength="160" /></label>
+                <label>Address (case-studies/…) <input @bind="model.Slug" maxlength="80" placeholder="sunrise-academy-marking" /></label>
+                <label>Organisation <input @bind="model.Organisation" maxlength="150" /></label>
+                <label>
+                    Product
+                    <select @bind="model.ProductSlug">
+                        <option value="">None / several</option>
+                        @foreach (var p in products)
+                        {
+                            <option value="@p.Slug">@p.Name</option>
+                        }
+                    </select>
+                </label>
+                <label class="wide">Summary (shown on the list and in search results) <textarea rows="2" @bind="model.Summary" maxlength="600"></textarea></label>
+            </div>
+        </div>
+
+        <div class="admin-panel admin-form">
+            <RichTextEditor Label="The challenge" @bind-Value="model.ChallengeHtml" />
+            <div style="height:14px"></div>
+            <RichTextEditor Label="What we did" @bind-Value="model.SolutionHtml" />
+            <div style="height:14px"></div>
+            <RichTextEditor Label="The results" @bind-Value="model.ResultsHtml" />
+        </div>
+
+        <div class="admin-panel admin-form">
+            <h2>Images</h2>
+            @if (model.Images.Count < CaseStudy.MaxImages)
+            {
+                <ImageUpload Profile="ImageProfile.Photo" Multiple="true" MaxFiles="@(CaseStudy.MaxImages - model.Images.Count)" UploadedBy="@actor" OnUploaded="AddImage" />
+            }
+            @foreach (var image in model.Images)
+            {
+                <div class="image-row">
+                    <img src="@image.Url" alt="" width="120" />
+                    <div class="admin-grid" style="flex:1">
+                        <label>Description for screen readers (alt text) <input @bind="image.Alt" maxlength="200" /></label>
+                        <label>Caption (optional) <input @bind="image.Caption" maxlength="200" /></label>
+                    </div>
+                    <button class="btn btn-sm btn-secondary" @onclick="() => model.Images.Remove(image)">Remove</button>
+                </div>
+            }
+        </div>
+
+        <div class="admin-panel admin-form">
+            <h2>Consent and publishing</h2>
+            <label class="check"><input type="checkbox" @bind="model.ConsentReceived" /> The customer approved this case study for publication in writing</label>
+            <label>Where is the approval kept? <input @bind="model.ConsentNote" maxlength="500" /></label>
+            @if (model.ConsentRecordedAt is { } at)
+            {
+                <p class="muted small">Consent recorded by @model.ConsentRecordedBy, @at.ToLocalTime().ToString("d MMM yyyy", CultureInfo.InvariantCulture).</p>
+            }
+            <label class="check" style="margin-top:8px"><input type="checkbox" @bind="model.IsPublished" disabled="@(!model.ConsentReceived)" /> Published on the website</label>
+        </div>
+
+        <div class="save-bar">
+            <button class="btn btn-primary" @onclick="SaveAsync">Save</button>
+            @if (Id is not null)
+            {
+                <button class="btn btn-secondary" @onclick="DeleteAsync">Delete</button>
+            }
+        </div>
+    }
+</StaffErrorBoundary>
+
+@code {
+    [Parameter] public Guid? Id { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private CaseStudyModel? model;
+    private IReadOnlyList<ProductCard> products = [];
+    private string actor = string.Empty;
+    private bool notFound;
+    private string? message;
+    private bool ok;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        actor = (await AuthState).User.Identity?.Name ?? "unknown";
+        products = await ProductsQuery.HandleAsync(CancellationToken.None);
+        if (Id is { } id)
+        {
+            model = await Operations.LoadCaseStudyAsync(id, CancellationToken.None);
+            notFound = model is null;
+        }
+        else
+        {
+            model = new CaseStudyModel();
+        }
+    }
+
+    private void AddImage(UploadedImage image) => model!.Images.Add(new CaseStudyModel.ImageRow { MediaId = image.Id, Url = image.Url });
+
+    private async Task SaveAsync()
+    {
+        if (!model!.ConsentReceived)
+        {
+            model.IsPublished = false;
+        }
+
+        var response = await Operations.SaveCaseStudyAsync(model, actor, CancellationToken.None);
+        ok = response.IsSuccess;
+        message = response.Message;
+        if (ok && Id is null)
+        {
+            Navigation.NavigateTo($"admin/case-studies/{response.Data}");
+        }
+        else if (ok)
+        {
+            model = await Operations.LoadCaseStudyAsync(Id!.Value, CancellationToken.None);
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        await Operations.DeleteCaseStudyAsync(Id!.Value, CancellationToken.None);
+        Navigation.NavigateTo("admin/case-studies");
+    }
+}

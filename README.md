@@ -78,6 +78,24 @@ allows Cloudflare automatically when Turnstile is on.
 repeat submissions within 2 minutes return the first reference, per-IP rate limits on form posts and sign-in
 (`RateLimiting:*`), and only a salted hash of the sender's IP is stored (`Platform:IpHashPepper`, required in Production).
 
+### Content, images and legal pages
+
+Editors with `content.edit` manage **Admin → Company & About** (contact details, social links, story, mission,
+values, team), **Testimonials**, **Case studies** and **Legal pages**; product screenshots and the pricing display
+(show prices / "Talk to us" / "confirmed at launch") are in each product's editor. Anything empty shows as
+"Coming soon" or is hidden: nothing is invented.
+
+- **Images** are uploaded inside the editor of the item that uses them (several at once where it makes sense).
+  There is no shared media library. Each upload is checked by decoding it (JPEG/PNG/WebP only, no SVG), resized,
+  re-encoded to WebP (which strips metadata), and needs alt text. Files belong to one item; removed or never-saved
+  uploads are deleted by an hourly cleanup. Storage: `Media:Provider` = `Local` (`Media:LocalPath`, a Docker volume)
+  or `S3` (`Media:S3:*`, works with Hetzner Object Storage, Cloudflare R2, Backblaze B2, AWS).
+- **Rich text** uses Quill 2 (served from `wwwroot/lib`, so the CSP stays self-only). Everything is cleaned on the
+  server against an allowlist (headings, paragraphs, emphasis, lists, quotes, links) before it is stored.
+- **Legal pages** are drafted, then published as numbered versions that never change; until the first version is
+  published the page says it is being finalised and isn't indexed.
+- **Testimonials and case studies** can't be published until the customer's written consent is recorded.
+
 ### Admin sign-in
 
 In Docker the first admin comes from `ops/docker/llansys.env` (git-ignored). With `dotnet run` it comes from user-secrets (never commit these):
@@ -116,6 +134,7 @@ Done: product catalogue (7 products), Home, Products, product detail with pricin
 Done: two-factor sign-in (authenticator app + recovery codes) required for all staff.
 Done: lead forms (contact, demo, support, partners, newsletter, privacy request), admin inbox, email outbox with switchable providers, Turnstile, rate limits.
 Done: staff management (invitations, permission-based roles, deactivation, 2FA reset, password reset, change history).
-Next: other content types (industries, case studies, insights, legal), legal pages, sitemap, production deployment.
+Done: company/About/team, legal pages with versions, testimonials and case studies with consent, product screenshots, pricing display, rich text, per-item uploads.
+Next: SEO (sitemap, robots, share images), production deployment, blog/industries/preview.
 Done: local Docker compose group cg-llansys with automatic, skip-if-current migrations on pull.
 Done: security headers + CSP, error page with reference ID, unit/architecture/integration tests, CI with warnings as errors.

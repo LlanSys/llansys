@@ -22,7 +22,9 @@ public sealed record ProductDetailView(
     IReadOnlyList<ProductFeature> Features,
     IReadOnlyList<ProductModule> Modules,
     IReadOnlyList<PricingTier> PricingTiers,
-    IReadOnlyList<ProductFaq> Faqs);
+    IReadOnlyList<ProductFaq> Faqs,
+    IReadOnlyList<ProductImage> Images,
+    PricingDisplay PricingDisplay);
 
 public sealed class GetProductDetail(IDbContextFactory<ApplicationDBContext> contextFactory)
 {
@@ -50,7 +52,9 @@ public sealed class GetProductDetail(IDbContextFactory<ApplicationDBContext> con
                 p.Features,
                 p.Modules,
                 p.PricingTiers,
-                p.Faqs))
+                p.Faqs,
+                p.Images,
+                p.PricingDisplay))
             .SingleOrDefaultAsync(cancellationToken);
     }
 }

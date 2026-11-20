@@ -1,0 +1,17 @@
+@* Honest placeholder for content the company has not supplied yet (the delivery guide forbids invented content). *@
+<div class="coming-soon">
+    <strong>@What: coming soon.</strong>
+    @if (ChildContent is not null)
+    {
+        @ChildContent
+    }
+    else
+    {
+        <span> We're preparing this. <a href="contact">Contact us</a> if you need it now.</span>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string What { get; set; } = string.Empty;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

@@ -36,6 +36,6 @@ COPY --from=build /app/publish .
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
 # A new named volume copies this folder's ownership, so the non-root app user can write its keys.
-RUN mkdir /keys && chown $APP_UID /keys
+RUN mkdir -p /keys /media && chown $APP_UID /keys /media
 USER $APP_UID
 ENTRYPOINT ["dotnet", "LlanSys.Web.dll"]

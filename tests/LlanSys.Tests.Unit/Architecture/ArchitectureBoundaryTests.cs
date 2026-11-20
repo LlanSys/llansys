@@ -87,6 +87,22 @@ public sealed class ArchitectureBoundaryTests
         Assert.False(context.Database.HasPendingModelChanges());
     }
 
+    [Fact]
+    public void RequiredColumnsAddedToExistingTablesHaveADefault()
+    {
+        // A NOT NULL column added without a default works on an empty database (CI) but fails on a live one with
+        // rows (this happened once: products.Images). Every such AddColumn must say what existing rows get.
+        var violations = SourceFiles(Path.Combine("Persistence", "Migrations"))
+            .Where(file => !file.EndsWith(".Designer.cs", StringComparison.Ordinal) && !file.EndsWith("ModelSnapshot.cs", StringComparison.Ordinal))
+            .SelectMany(file => Regex.Matches(File.ReadAllText(file), @"migrationBuilder\.AddColumn<.*?>\((?<body>[^;]*?)\);", RegexOptions.Singleline)
+                .Select(m => m.Groups["body"].Value)
+                .Where(body => body.Contains("nullable: false", StringComparison.Ordinal)
+                    && !body.Contains("defaultValue", StringComparison.Ordinal))
+                .Select(body => $"{Path.GetFileName(file)}: {Regex.Match(body, "name: \"([^\"]+)\"").Groups[1].Value}"));
+
+        Assert.Empty(violations);
+    }
+
     private static IEnumerable<string> SourceFiles(string folder)
     {
         return Directory.GetFiles(Path.Combine(WebRoot, folder), "*.cs", SearchOption.AllDirectories)

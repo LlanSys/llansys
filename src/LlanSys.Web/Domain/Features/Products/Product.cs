@@ -72,6 +72,12 @@ public sealed class Product
     public List<PricingTier> PricingTiers { get; private set; } = [];
     public List<ProductFaq> Faqs { get; private set; } = [];
 
+    /// <summary>Screenshots uploaded in the product editor, in display order.</summary>
+    public List<ProductImage> Images { get; private set; } = [];
+
+    /// <summary>Whether the pricing tiers are shown, replaced by "Talk to us", or marked as confirmed at launch.</summary>
+    public PricingDisplay PricingDisplay { get; private set; } = PricingDisplay.ConfirmedAtLaunch;
+
     public static Product Create(
         string slug,
         string name,
@@ -132,6 +138,31 @@ public sealed class Product
         UpdatedAt = now;
     }
 
+    public void SetImages(IEnumerable<ProductImage> images)
+    {
+        var list = images.ToList();
+        if (list.Count > MaxImages)
+        {
+            throw new ArgumentException($"A product can have at most {MaxImages} images.", nameof(images));
+        }
+
+        if (list.Any(i => string.IsNullOrWhiteSpace(i.Alt)))
+        {
+            throw new ArgumentException("Every image needs alt text.", nameof(images));
+        }
+
+        // Exactly one hero when there are images: the first one if none was chosen.
+        var heroIndex = Math.Max(0, list.FindIndex(i => i.IsHero));
+        Images = [.. list.Select((image, index) => image with { IsHero = list.Count > 0 && index == heroIndex })];
+    }
+
+    public void SetPricingDisplay(PricingDisplay display)
+    {
+        PricingDisplay = display;
+    }
+
+    public const int MaxImages = 12;
+
     public void UpdateDetails(
         string name,
         string tagline,
@@ -183,6 +214,21 @@ public sealed record ProductModule(string Name, string Description, ProductStatu
 public sealed record PricingTier(string Name, decimal? MonthlyPriceKes, string Unit, string Description, IReadOnlyList<string> Includes, bool Highlighted);
 
 public sealed record ProductFaq(string Question, string Answer);
+
+/// <summary>A screenshot owned by the product (see MediaFile). Alt text is required.</summary>
+public sealed record ProductImage(Guid MediaId, string Url, string Alt, string? Caption, bool IsHero);
+
+public enum PricingDisplay
+{
+    /// <summary>Show the tiers with prices.</summary>
+    ShowPrices = 0,
+
+    /// <summary>Hide prices; show "Talk to us" instead.</summary>
+    TalkToUs = 1,
+
+    /// <summary>Show the tiers marked as indicative, with prices to be confirmed at launch.</summary>
+    ConfirmedAtLaunch = 2
+}
 
 public static class ProductRules
 {

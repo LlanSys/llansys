@@ -1,0 +1,39 @@
+@inject GetProof Query
+
+@* Renders nothing at all until at least one testimonial with recorded consent is published. *@
+@if (items.Count > 0)
+{
+    <section class="section alt">
+        <div class="container">
+            <h2>What customers say</h2>
+            <div class="feature-grid">
+                @foreach (var t in items)
+                {
+                    <figure class="testimonial">
+                        <blockquote>“@t.Quote”</blockquote>
+                        <figcaption>
+                            @if (t.LogoUrl is not null)
+                            {
+                                <img src="@t.LogoUrl" alt="@(t.Organisation ?? t.PersonName) logo" loading="lazy" /><br />
+                            }
+                            <strong>@t.PersonName</strong>@(t.PersonRole is null ? null : $", {t.PersonRole}")
+                            @if (t.Organisation is not null)
+                            {
+                                <br /><span class="muted small">@t.Organisation</span>
+                            }
+                        </figcaption>
+                    </figure>
+                }
+            </div>
+        </div>
+    </section>
+}
+
+@code {
+    /// <summary>Null on the home page; a product slug on product pages.</summary>
+    [Parameter] public string? ProductSlug { get; set; }
+
+    private IReadOnlyList<PublicTestimonial> items = [];
+
+    protected override async Task OnParametersSetAsync() => items = await Query.TestimonialsAsync(ProductSlug, CancellationToken.None);
+}

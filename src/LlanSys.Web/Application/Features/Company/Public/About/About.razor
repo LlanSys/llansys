@@ -1,6 +1,7 @@
 @page "/about"
+@inject GetCompany Company
 
-<SeoMetadata Title="About LlanSys" Description="LlanSys builds practical, locally-grounded software for Kenyan organisations." />
+<SeoMetadata Title="About LlanSys" Description="LlanSys builds practical, locally grounded software for Kenyan organisations." />
 
 <section class="page-hero">
     <div class="container narrow">
@@ -15,8 +16,97 @@
 
 <section class="section">
     <div class="container narrow">
-        <p class="draft-note">Draft: company story, team and registration details to be supplied by the owner before launch.</p>
+        <h2>Our story</h2>
+        @if (profile?.StoryHtml is { Length: > 0 } story)
+        {
+            <RichContent Html="@story" />
+        }
+        else
+        {
+            <ComingSoon What="Our story" />
+        }
+    </div>
+</section>
+
+<section class="section alt">
+    <div class="container">
+        <div class="feature-grid">
+            <div class="feature">
+                <h3>Mission</h3>
+                @if (profile?.Mission is { } mission)
+                {
+                    <p>@mission</p>
+                }
+                else
+                {
+                    <p class="muted">Coming soon.</p>
+                }
+            </div>
+            <div class="feature">
+                <h3>Vision</h3>
+                @if (profile?.Vision is { } vision)
+                {
+                    <p>@vision</p>
+                }
+                else
+                {
+                    <p class="muted">Coming soon.</p>
+                }
+            </div>
+        </div>
+
+        @if (profile is { Values.Count: > 0 })
+        {
+            <h2 style="margin-top:40px">What we value</h2>
+            <div class="feature-grid">
+                @foreach (var value in profile.Values)
+                {
+                    <div class="feature"><h3>@value.Title</h3><p>@value.Description</p></div>
+                }
+            </div>
+        }
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        <h2>Our team</h2>
+        @if (team.Count == 0)
+        {
+            <ComingSoon What="Team profiles" />
+        }
+        else
+        {
+            <div class="team-grid">
+                @foreach (var person in team)
+                {
+                    <div class="team-card">
+                        @if (person.PhotoUrl is not null)
+                        {
+                            <img src="@person.PhotoUrl" alt="Photo of @person.Name" loading="lazy" />
+                        }
+                        <h3>@person.Name</h3>
+                        <p class="muted">@person.Role</p>
+                        @if (person.Bio is not null)
+                        {
+                            <p class="small">@person.Bio</p>
+                        }
+                    </div>
+                }
+            </div>
+        }
     </div>
 </section>
 
 <CtaBand />
+
+@code {
+    private LlanSys.Web.Domain.Features.Company.CompanyProfile? profile;
+    private IReadOnlyList<PublicTeamMember> team = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        profile = await Company.ProfileAsync(CancellationToken.None);
+        team = await Company.TeamAsync(CancellationToken.None);
+    }
+}

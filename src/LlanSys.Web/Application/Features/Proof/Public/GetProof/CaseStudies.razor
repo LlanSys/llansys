@@ -1,0 +1,45 @@
+@page "/case-studies"
+@inject GetProof Query
+
+<SeoMetadata Title="Case studies | LlanSys" Description="How Kenyan organisations use LlanSys software." Robots="@(cards.Count == 0 ? "noindex" : null)" />
+
+<section class="page-hero">
+    <div class="container narrow">
+        <p class="eyebrow">Case studies</p>
+        <h1>LlanSys at work</h1>
+        <p class="lead">Real organisations, real results, published with their permission.</p>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        @if (cards.Count == 0)
+        {
+            <ComingSoon What="Case studies" />
+        }
+        else
+        {
+            <div class="product-grid">
+                @foreach (var c in cards)
+                {
+                    <a class="product-card" href="case-studies/@c.Slug">
+                        @if (c.ImageUrl is not null)
+                        {
+                            <img src="@c.ImageUrl" alt="@c.ImageAlt" loading="lazy" style="width:100%;border-radius:8px" />
+                        }
+                        <span class="product-name">@c.Title</span>
+                        <span class="product-tagline">@c.Organisation</span>
+                        <span class="product-summary">@c.Summary</span>
+                        <span class="product-link">Read the story →</span>
+                    </a>
+                }
+            </div>
+        }
+    </div>
+</section>
+
+@code {
+    private IReadOnlyList<CaseStudyCard> cards = [];
+
+    protected override async Task OnInitializedAsync() => cards = await Query.CaseStudiesAsync(CancellationToken.None);
+}

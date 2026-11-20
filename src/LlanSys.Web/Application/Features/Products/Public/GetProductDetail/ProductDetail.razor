@@ -1,5 +1,6 @@
 @page "/products/{Slug}"
 @using System.Globalization
+@using LlanSys.Web.Domain.Features.Products
 @inject GetProductDetail Query
 @inject NavigationManager Navigation
 
@@ -29,6 +30,10 @@
                     }
                 </div>
                 <p class="audience">Built for: @product.Audience</p>
+                @if (product.Images.FirstOrDefault(i => i.IsHero) is { } hero)
+                {
+                    <figure class="product-hero-image"><img src="@hero.Url" alt="@hero.Alt" loading="eager" /></figure>
+                }
             </div>
         </section>
 
@@ -53,6 +58,27 @@
                 </div>
             </div>
         </section>
+
+        @if (product.Images.Any(i => !i.IsHero))
+        {
+            <section class="section">
+                <div class="container">
+                    <h2>Screenshots</h2>
+                    <div class="gallery">
+                        @foreach (var image in product.Images.Where(i => !i.IsHero))
+                        {
+                            <figure>
+                                <a href="@image.Url" target="_blank" rel="noopener"><img src="@image.Url" alt="@image.Alt" loading="lazy" /></a>
+                                @if (image.Caption is not null)
+                                {
+                                    <figcaption>@image.Caption</figcaption>
+                                }
+                            </figure>
+                        }
+                    </div>
+                </div>
+            </section>
+        }
 
         @if (product.DemoKey is not null)
         {
@@ -83,7 +109,17 @@
             </section>
         }
 
-        @if (product.PricingTiers.Count > 0)
+        @if (product.PricingTiers.Count > 0 && product.PricingDisplay == PricingDisplay.TalkToUs)
+        {
+            <section class="section" id="pricing">
+                <div class="container narrow">
+                    <h2>Pricing</h2>
+                    <p class="lead">Pricing depends on the size of your organisation and the modules you need.</p>
+                    <a class="btn btn-primary" href="book-demo?product=@product.Slug">Talk to us about pricing</a>
+                </div>
+            </section>
+        }
+        else if (product.PricingTiers.Count > 0)
         {
             <section class="section" id="pricing">
                 <div class="container">
@@ -114,7 +150,10 @@
                             </div>
                         }
                     </div>
-                    <p class="muted small">Indicative launch pricing; final pricing is confirmed at onboarding.</p>
+                    @if (product.PricingDisplay == PricingDisplay.ConfirmedAtLaunch)
+                    {
+                        <p class="muted small">Indicative pricing: final prices are confirmed at launch.</p>
+                    }
                 </div>
             </section>
         }
@@ -134,6 +173,8 @@
                 </div>
             </section>
         }
+
+        <TestimonialStrip ProductSlug="@product.Slug" />
 
         <CtaBand ProductName="@product.Name" ProductSlug="@product.Slug" TrialEnabled="product.TrialEnabled" />
     </div>

@@ -1,0 +1,73 @@
+@page "/case-studies/{Slug}"
+@inject GetProof Query
+@inject NavigationManager Navigation
+
+@if (study is not null)
+{
+    <SeoMetadata Title="@($"{study.Title} | LlanSys case study")" Description="@study.Summary" />
+
+    <section class="page-hero">
+        <div class="container narrow">
+            <p class="eyebrow">Case study · @study.Organisation</p>
+            <h1>@study.Title</h1>
+            <p class="lead">@study.Summary</p>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="container narrow">
+            @if (study.ChallengeHtml is not null)
+            {
+                <h2>The challenge</h2>
+                <RichContent Html="@study.ChallengeHtml" />
+            }
+            @if (study.SolutionHtml is not null)
+            {
+                <h2>What we did</h2>
+                <RichContent Html="@study.SolutionHtml" />
+            }
+            @if (study.ResultsHtml is not null)
+            {
+                <h2>The results</h2>
+                <RichContent Html="@study.ResultsHtml" />
+            }
+        </div>
+    </section>
+
+    @if (study.Images.Count > 0)
+    {
+        <section class="section alt">
+            <div class="container">
+                <div class="gallery">
+                    @foreach (var image in study.Images)
+                    {
+                        <figure>
+                            <img src="@image.Url" alt="@image.Alt" loading="lazy" />
+                            @if (image.Caption is not null)
+                            {
+                                <figcaption>@image.Caption</figcaption>
+                            }
+                        </figure>
+                    }
+                </div>
+            </div>
+        </section>
+    }
+
+    <CtaBand ProductSlug="@study.ProductSlug" />
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = string.Empty;
+
+    private LlanSys.Web.Domain.Features.Proof.CaseStudy? study;
+
+    protected override async Task OnInitializedAsync()
+    {
+        study = await Query.CaseStudyAsync(Slug, CancellationToken.None);
+        if (study is null)
+        {
+            Navigation.NotFound();
+        }
+    }
+}

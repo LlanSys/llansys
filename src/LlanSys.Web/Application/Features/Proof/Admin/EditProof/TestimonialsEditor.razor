@@ -1,0 +1,114 @@
+@page "/admin/testimonials"
+@layout AdminLayout
+@rendermode InteractiveServer
+@attribute [Authorize(Policy = StaffPolicies.EditContent)]
+@using System.Globalization
+@using LlanSys.Web.Infrastructure.Features.Identity
+@inject EditProof Operations
+@inject GetProducts ProductsQuery
+
+<PageTitle>Testimonials | LlanSys admin</PageTitle>
+
+<StaffErrorBoundary>
+    <div class="admin-head">
+        <h1>Testimonials</h1>
+        <button class="btn btn-primary btn-sm" @onclick="Add">+ New testimonial</button>
+    </div>
+    <p class="muted">Only real quotes, published with the customer's written consent. The website hides this section until one is published.</p>
+
+    @if (message is not null)
+    {
+        <div class="alert @(ok ? "alert-ok" : "alert-error")" role="status">@message</div>
+    }
+
+    @foreach (var t in items)
+    {
+        <div class="admin-panel admin-form">
+            <div class="admin-grid">
+                <label class="wide">Quote <textarea rows="3" @bind="t.Quote" maxlength="800"></textarea></label>
+                <label>Person <input @bind="t.PersonName" maxlength="120" /></label>
+                <label>Their role <input @bind="t.PersonRole" maxlength="120" /></label>
+                <label>Organisation <input @bind="t.Organisation" maxlength="150" /></label>
+                <label>
+                    Show on
+                    <select @bind="t.ProductSlug">
+                        <option value="">Home page and every product</option>
+                        @foreach (var p in products)
+                        {
+                            <option value="@p.Slug">Home page and @p.Name</option>
+                        }
+                    </select>
+                </label>
+                <label>Order <input type="number" @bind="t.DisplayOrder" /></label>
+            </div>
+            <div class="image-row" style="border:0">
+                @if (t.LogoUrl is not null)
+                {
+                    <img src="@t.LogoUrl" alt="" style="max-height:48px" />
+                    <button class="btn btn-sm btn-secondary" @onclick="() => { t.LogoMediaId = null; t.LogoUrl = null; }">Remove logo</button>
+                }
+                <ImageUpload Profile="ImageProfile.Logo" UploadedBy="@actor" OnUploaded="img => { t.LogoMediaId = img.Id; t.LogoUrl = img.Url; }" />
+            </div>
+            <h3>Consent</h3>
+            <label class="check"><input type="checkbox" @bind="t.ConsentReceived" /> The customer agreed in writing to this quote being published</label>
+            <label>Where is the consent kept? <input @bind="t.ConsentNote" maxlength="500" placeholder="e.g. Email from J. Mwangi, 12 Jan 2027, filed in Sales/Consents" /></label>
+            @if (t.ConsentRecordedAt is { } at)
+            {
+                <p class="muted small">Consent recorded by @t.ConsentRecordedBy, @at.ToLocalTime().ToString("d MMM yyyy", CultureInfo.InvariantCulture).</p>
+            }
+            <label class="check" style="margin-top:8px"><input type="checkbox" @bind="t.IsPublished" disabled="@(!t.ConsentReceived)" /> Published on the website</label>
+            <div class="actions">
+                <button class="btn btn-primary btn-sm" @onclick="() => SaveAsync(t)">Save</button>
+                @if (t.Id is not null)
+                {
+                    <button class="btn btn-secondary btn-sm" @onclick="() => DeleteAsync(t)">Delete</button>
+                }
+            </div>
+        </div>
+    }
+</StaffErrorBoundary>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private List<TestimonialModel> items = [];
+    private IReadOnlyList<ProductCard> products = [];
+    private string actor = string.Empty;
+    private string? message;
+    private bool ok;
+
+    protected override async Task OnInitializedAsync()
+    {
+        actor = (await AuthState).User.Identity?.Name ?? "unknown";
+        products = await ProductsQuery.HandleAsync(CancellationToken.None);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync() => items = [.. await Operations.ListTestimonialsAsync(CancellationToken.None)];
+
+    private void Add() => items.Insert(0, new TestimonialModel { DisplayOrder = 10 });
+
+    private async Task SaveAsync(TestimonialModel t)
+    {
+        if (!t.ConsentReceived)
+        {
+            t.IsPublished = false;
+        }
+
+        var response = await Operations.SaveTestimonialAsync(t, actor, CancellationToken.None);
+        ok = response.IsSuccess;
+        message = response.Message;
+        if (ok)
+        {
+            await LoadAsync();
+        }
+    }
+
+    private async Task DeleteAsync(TestimonialModel t)
+    {
+        var response = await Operations.DeleteTestimonialAsync(t.Id!.Value, CancellationToken.None);
+        ok = response.IsSuccess;
+        message = ok ? "Deleted." : response.Message;
+        await LoadAsync();
+    }
+}

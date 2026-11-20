@@ -1,0 +1,64 @@
+@inject MediaUploads Uploads
+
+@* Upload control placed inside a feature's editor (Interactive Server). Each image is validated, resized and
+   stored immediately as a pending file; the editor attaches it when the item is saved. *@
+<div class="image-upload">
+    <label class="btn btn-secondary btn-sm image-upload-button">
+        @(busy ? "Uploading…" : Multiple ? "Add images" : "Upload image")
+        <InputFile OnChange="UploadAsync" multiple="@Multiple" accept="image/jpeg,image/png,image/webp" disabled="@busy" class="visually-hidden" />
+    </label>
+    <span class="muted small">JPEG, PNG or WebP, up to 10 MB@(Multiple ? $" · up to {MaxFiles} at a time" : null).</span>
+    @foreach (var problem in problems)
+    {
+        <p class="form-error">@problem</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ImageProfile Profile { get; set; } = ImageProfile.Photo;
+    [Parameter, EditorRequired] public string UploadedBy { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public EventCallback<UploadedImage> OnUploaded { get; set; }
+    [Parameter] public bool Multiple { get; set; }
+    [Parameter] public int MaxFiles { get; set; } = 12;
+
+    private readonly List<string> problems = [];
+    private bool busy;
+
+    private async Task UploadAsync(InputFileChangeEventArgs e)
+    {
+        problems.Clear();
+        busy = true;
+        try
+        {
+            var files = e.GetMultipleFiles(Multiple ? MaxFiles : 1);
+            foreach (var file in files)
+            {
+                try
+                {
+                    await using var stream = file.OpenReadStream(ImageProfile.MaxUploadBytes);
+                    var result = await Uploads.UploadImageAsync(stream, Profile, UploadedBy, CancellationToken.None);
+                    if (result.IsSuccess)
+                    {
+                        await OnUploaded.InvokeAsync(result.Data!);
+                    }
+                    else
+                    {
+                        problems.Add($"{file.Name}: {result.Message}");
+                    }
+                }
+                catch (IOException)
+                {
+                    problems.Add($"{file.Name}: images must be 10 MB or smaller.");
+                }
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            problems.Add($"Choose up to {MaxFiles} images at a time.");
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

@@ -1,0 +1,34 @@
+@page "/admin/legal"
+@layout AdminLayout
+@attribute [Authorize(Policy = StaffPolicies.EditContent)]
+@using System.Globalization
+@using LlanSys.Web.Domain.Features.Legal
+@using LlanSys.Web.Infrastructure.Features.Identity
+@inject EditLegal Operations
+
+<PageTitle>Legal pages | LlanSys admin</PageTitle>
+
+<h1>Legal pages</h1>
+<p class="muted">Each page shows "being finalised" until its first version is published. Published versions are kept permanently and can't be edited; publishing again creates the next version.</p>
+
+<div class="table-wrap">
+    <table class="admin-table">
+        <thead><tr><th>Document</th><th>Published</th><th>Draft</th></tr></thead>
+        <tbody>
+            @foreach (var doc in docs)
+            {
+                <tr>
+                    <td><a href="admin/legal/@LegalDocument.Slug(doc.Kind)"><strong>@doc.Title</strong></a></td>
+                    <td>@(doc.PublishedVersion is { } v ? $"Version {v}, effective {doc.EffectiveFrom!.Value.ToString("d MMM yyyy", CultureInfo.InvariantCulture)}" : "Not yet")</td>
+                    <td>@(doc.HasUnpublishedDraft ? "Unpublished changes" : "—")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    private IReadOnlyList<LegalSummary> docs = [];
+
+    protected override async Task OnInitializedAsync() => docs = await Operations.ListAsync(CancellationToken.None);
+}

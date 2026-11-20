@@ -1,0 +1,39 @@
+@page "/admin/case-studies"
+@layout AdminLayout
+@attribute [Authorize(Policy = StaffPolicies.EditContent)]
+@using LlanSys.Web.Infrastructure.Features.Identity
+@inject EditProof Operations
+
+<PageTitle>Case studies | LlanSys admin</PageTitle>
+
+<div class="admin-head">
+    <h1>Case studies</h1>
+    <a class="btn btn-primary btn-sm" href="admin/case-studies/new">+ New case study</a>
+</div>
+
+@if (rows.Count == 0)
+{
+    <div class="admin-panel"><p class="muted">No case studies yet. The website shows "Coming soon" until one is published.</p></div>
+}
+else
+{
+    <table class="admin-table">
+        <thead><tr><th>Case study</th><th>Consent</th><th>Status</th></tr></thead>
+        <tbody>
+            @foreach (var r in rows)
+            {
+                <tr>
+                    <td><a href="admin/case-studies/@r.Id"><strong>@r.Title</strong></a><br /><span class="muted small">@r.Organisation</span></td>
+                    <td>@(r.ConsentReceived ? "Recorded" : "Not yet")</td>
+                    <td><span class="pill @(r.IsPublished ? "good" : "warn")">@(r.IsPublished ? "Published" : "Draft")</span></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private IReadOnlyList<(Guid Id, string Title, string Organisation, bool IsPublished, bool ConsentReceived)> rows = [];
+
+    protected override async Task OnInitializedAsync() => rows = await Operations.ListCaseStudiesAsync(CancellationToken.None);
+}

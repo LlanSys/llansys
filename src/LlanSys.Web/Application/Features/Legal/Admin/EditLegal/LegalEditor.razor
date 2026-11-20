@@ -1,0 +1,113 @@
+@page "/admin/legal/{Slug}"
+@layout AdminLayout
+@rendermode InteractiveServer
+@attribute [Authorize(Policy = StaffPolicies.EditContent)]
+@using System.Globalization
+@using LlanSys.Web.Domain.Features.Legal
+@using LlanSys.Web.Infrastructure.Features.Identity
+@inject EditLegal Operations
+
+<PageTitle>@LegalDocument.Title(Kind) | LlanSys admin</PageTitle>
+
+<StaffErrorBoundary>
+    <div class="admin-head">
+        <div>
+            <a href="admin/legal" class="small">← Legal pages</a>
+            <h1>@LegalDocument.Title(Kind)</h1>
+        </div>
+        <a class="btn btn-secondary btn-sm" href="@LegalDocument.Slug(Kind)" target="_blank">View on site ↗</a>
+    </div>
+
+    @if (message is not null)
+    {
+        <div class="alert @(ok ? "alert-ok" : "alert-error")" role="status">@message</div>
+    }
+
+    @if (view is not null)
+    {
+        <div class="admin-panel admin-form">
+            @if (view.DraftUpdatedAt is { } at)
+            {
+                <p class="muted small">Draft last saved by @view.DraftUpdatedBy, @at.ToLocalTime().ToString("d MMM yyyy HH:mm", CultureInfo.InvariantCulture).</p>
+            }
+            @* Re-created after each load (via @key) so the editor shows the latest saved text. *@
+            <RichTextEditor @key="editorKey" Label="Document text" @bind-Value="draft" />
+            <div class="actions"><button class="btn btn-secondary btn-sm" @onclick="SaveDraftAsync">Save draft</button></div>
+
+            <h2 style="margin-top:18px">Publish this text as version @(view.Revisions.Count + 1)</h2>
+            <div class="admin-grid">
+                <label class="wide">What changed (shown in the history) <input @bind="summary" maxlength="500" placeholder="@(view.Revisions.Count == 0 ? "First version" : "e.g. Added section on cookies")" /></label>
+                <label>Effective from <input type="date" @bind="effectiveFrom" /></label>
+            </div>
+            <div class="actions"><button class="btn btn-primary btn-sm" @onclick="PublishAsync" disabled="@string.IsNullOrWhiteSpace(summary)">Publish version @(view.Revisions.Count + 1)</button></div>
+            <p class="muted small">Have this reviewed by whoever handles your legal compliance before publishing.</p>
+        </div>
+
+        @if (view.Revisions.Count > 0)
+        {
+            <div class="admin-panel">
+                <h2>Published versions</h2>
+                <ul class="demo-list">
+                    @foreach (var r in view.Revisions)
+                    {
+                        <li style="display:block">
+                            <strong>Version @r.Number</strong> · effective @r.EffectiveFrom.ToString("d MMM yyyy", CultureInfo.InvariantCulture) · published by @r.PublishedBy
+                            <div class="small muted">@r.ChangeSummary</div>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+    }
+</StaffErrorBoundary>
+
+@code {
+    [Parameter] public string Slug { get; set; } = string.Empty;
+
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private LegalEditorView? view;
+    private string? draft;
+    private string? summary;
+    private DateOnly effectiveFrom = DateOnly.FromDateTime(DateTime.Today);
+    private string actor = string.Empty;
+    private int editorKey;
+    private string? message;
+    private bool ok;
+
+    private LegalDocumentKind Kind => Enum.GetValues<LegalDocumentKind>().FirstOrDefault(k => LegalDocument.Slug(k) == Slug);
+
+    protected override async Task OnInitializedAsync()
+    {
+        actor = (await AuthState).User.Identity?.Name ?? "unknown";
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        view = await Operations.LoadAsync(Kind, CancellationToken.None);
+        draft = view.DraftHtml;
+        editorKey++;
+    }
+
+    private async Task SaveDraftAsync()
+    {
+        var response = await Operations.SaveDraftAsync(Kind, view!.Version, draft, actor, CancellationToken.None);
+        ok = response.IsSuccess;
+        message = response.Message;
+        await LoadAsync();
+    }
+
+    private async Task PublishAsync()
+    {
+        var response = await Operations.PublishAsync(Kind, view!.Version, draft, summary!, effectiveFrom, actor, CancellationToken.None);
+        ok = response.IsSuccess;
+        message = response.Message;
+        if (ok)
+        {
+            summary = null;
+        }
+
+        await LoadAsync();
+    }
+}

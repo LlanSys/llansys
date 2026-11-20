@@ -1,0 +1,11 @@
+@using LlanSys.Web.SharedKernel.RichText
+
+@* Renders stored rich text. Content is sanitised on save; it is sanitised again here as a second line of defence. *@
+@if (!RichTextSanitizer.IsEmpty(Html))
+{
+    <div class="rich-content">@((MarkupString)RichTextSanitizer.Sanitize(Html))</div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string? Html { get; set; }
+}

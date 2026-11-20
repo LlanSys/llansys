@@ -1,0 +1,46 @@
+@page "/privacy"
+@page "/terms"
+@page "/cookies"
+@page "/accessibility"
+@using System.Globalization
+@using LlanSys.Web.Domain.Features.Legal
+@inject GetLegal Query
+@inject NavigationManager Navigation
+
+<SeoMetadata Title="@($"{Title} | LlanSys")" Description="@($"LlanSys {Title.ToLowerInvariant()}.")" Robots="@(published is null ? "noindex" : null)" />
+
+<section class="section">
+    <div class="container narrow">
+        <h1>@Title</h1>
+        @if (published is null)
+        {
+            <ComingSoon What="This document">
+                <span> It is being finalised. <a href="contact">Contact us</a> and we'll send you the current version.</span>
+            </ComingSoon>
+        }
+        else
+        {
+            <p class="legal-meta">
+                Version @published.Number · effective from @published.EffectiveFrom.ToString("d MMMM yyyy", CultureInfo.InvariantCulture).
+                Earlier versions are available on request.
+            </p>
+            <RichContent Html="@published.Html" />
+        }
+    </div>
+</section>
+
+@code {
+    private PublishedLegal? published;
+
+    private LegalDocumentKind Kind => new Uri(Navigation.Uri).AbsolutePath.Trim('/').ToLowerInvariant() switch
+    {
+        "terms" => LegalDocumentKind.Terms,
+        "cookies" => LegalDocumentKind.Cookies,
+        "accessibility" => LegalDocumentKind.Accessibility,
+        _ => LegalDocumentKind.Privacy
+    };
+
+    private string Title => LegalDocument.Title(Kind);
+
+    protected override async Task OnInitializedAsync() => published = await Query.CurrentAsync(Kind, CancellationToken.None);
+}
