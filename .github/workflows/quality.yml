@@ -86,6 +86,16 @@ jobs:
       - name: Build migration bundle image
         run: docker build -f ops/docker/Dockerfile --target migrate -t llansys-migrate:ci .
 
+      - name: Production settings are enforced (image refuses to start half-configured)
+        shell: bash
+        run: |
+          if docker run --rm -e ConnectionStrings__Default="Host=nowhere;Database=x;Username=x;Password=x" llansys-web:ci > refused.log 2>&1; then
+            echo "::error::The web image started in Production without email, CAPTCHA or IP-hash settings."
+            exit 1
+          fi
+          grep -qE "Email:Provider is NoOp in Production|IpHashPepper" refused.log
+          echo "Refused as expected."
+
       - name: Migrations apply to an empty database and the web image starts healthy
         shell: bash
         run: |
@@ -95,7 +105,7 @@ jobs:
           docker run --rm --network llansys-ci -e ConnectionStrings__Default="Host=db;Database=llansys;Username=llansys;Password=ci" llansys-migrate:ci
           docker run -d --name web --network llansys-ci -p 8080:8080 \
             -e ConnectionStrings__Default="Host=db;Database=llansys;Username=llansys;Password=ci" \
-            -e Seed__ProductCatalogue=true llansys-web:ci
+            -e Seed__ProductCatalogue=true             -e Email__Provider=Smtp -e Email__Smtp__Host=localhost -e Email__Smtp__Port=1025 -e Email__Smtp__Security=None             -e Email__FromAddress=noreply@llansys.test -e Email__StaffNotificationAddress=team@llansys.test             -e Captcha__Provider=Turnstile -e Captcha__SiteKey=1x00000000000000000000AA             -e Captcha__SecretKey=1x0000000000000000000000000000000AA             -e Platform__IpHashPepper=ci-only llansys-web:ci
           for i in $(seq 1 30); do curl -fsS http://localhost:8080/health/ready && break; sleep 2; done
           # Read the page fully first: "curl | grep -q" fails under pipefail when grep exits early.
           page=$(curl -fsS http://localhost:8080/products)
