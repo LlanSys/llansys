@@ -2,6 +2,7 @@ using LlanSys.Web.Application.Extensions;
 using LlanSys.Web.Infrastructure.Features.Identity;
 using LlanSys.Web.Persistence;
 using LlanSys.Web.SharedKernel.Components.Hosting;
+using Microsoft.AspNetCore.DataProtection;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -13,6 +14,14 @@ builder.Host.UseSerilog((context, services, configuration) => configuration
     .WriteTo.Console(formatProvider: System.Globalization.CultureInfo.InvariantCulture));
 
 builder.Services.AddSingleton(TimeProvider.System);
+
+// Containers lose in-memory keys on rebuild, which would sign everyone out and break antiforgery tokens.
+if (builder.Configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath)
+{
+    builder.Services.AddDataProtection()
+        .SetApplicationName("LlanSys")
+        .PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+}
 builder.Services.AddPersistence(builder.Configuration);
 builder.Services.AddStaffIdentity();
 builder.Services.AddApplicationOperations();

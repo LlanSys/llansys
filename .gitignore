@@ -537,3 +537,6 @@ bin/x64/
 bin/x86/
 obj/x64/
 obj/x86/
+
+# Local Docker secrets
+ops/docker/llansys.env

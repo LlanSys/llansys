@@ -5,18 +5,36 @@ Public pages are static SSR; product demos are Interactive Server islands.
 
 ## Run locally
 
+Everything runs in the Docker compose group **cg-llansys** (containers `CG-llansys-*`): PostgreSQL, Mailpit and the web app.
+
 ```powershell
-docker compose -f ops/local/docker-compose.yml up -d
-dotnet ef database update --project src/LlanSys.Web
-dotnet run --project src/LlanSys.Web --launch-profile http
+copy ops\docker\llansys.env.example ops\docker\llansys.env   # set the first admin's email and password
+pwsh ops/docker/llansys.ps1 setup-hooks                      # once per clone
+pwsh ops/docker/llansys.ps1 start
 ```
 
-Open http://localhost:5064. In Development the product catalogue is seeded automatically (`Seed:ProductCatalogue`).
-Migrations are never applied at startup.
+| What | Where |
+| --- | --- |
+| Website | http://localhost:5080 (admin at `/admin`) |
+| Mail catcher (Mailpit) | http://localhost:8025 |
+| PostgreSQL | `localhost:5433`, database/user `llansys` |
+
+Other commands: `status` (containers and applied/pending migrations), `migrate`, `logs`, `stop`.
+
+**Migrations** are never applied at app startup. `start`, `migrate` and the git hooks compare the migrations in the code with
+`__EFMigrationsHistory` and run the EF migration bundle (the `migrate` service) only when some are pending; otherwise they skip.
+
+**After a pull:** with hooks enabled, `git pull`, `git merge` and `git pull --rebase` run `llansys.ps1 update`. If the pull
+changed app code or migrations, it applies pending migrations and rebuilds the web container; otherwise it does nothing.
+It never fails the pull, and skips if Docker isn't running or the stack was never started on this PC.
+
+**Working on the code:** keep the `db` container running and use `dotnet run --project src/LlanSys.Web --launch-profile http`
+(http://localhost:5064, uses the same database). New migration: `dotnet ef migrations add <Name> -o Persistence/Migrations`
+in `src/LlanSys.Web`, then `llansys.ps1 migrate`.
 
 ### Admin sign-in
 
-The first admin is created at startup from user-secrets (never commit these):
+In Docker the first admin comes from `ops/docker/llansys.env` (git-ignored). With `dotnet run` it comes from user-secrets (never commit these):
 
 ```powershell
 dotnet user-secrets set "BootstrapAdmin:Email" "you@example.com" --project src/LlanSys.Web
@@ -35,4 +53,5 @@ Then sign in at `/account/login`. Every staff account must set up an authenticat
 
 Done: product catalogue (7 products), Home, Products, product detail with pricing/FAQ, interactive demos for all 7 products, trial/waitlist request, admin area (sign-in, product editor with conflict detection, trial request pipeline).
 Done: two-factor sign-in (authenticator app + recovery codes) required for all staff.
-Next: staff user management, other content types (industries, case studies, insights, legal), enquiry form + email outbox, legal pages, sitemap, tests, Docker/deploy.
+Next: staff user management, other content types (industries, case studies, insights, legal), enquiry form + email outbox, legal pages, sitemap, tests, production deployment.
+Done: local Docker compose group cg-llansys with automatic, skip-if-current migrations on pull.

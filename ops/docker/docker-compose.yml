@@ -1,0 +1,84 @@
+# LlanSys local environment (compose group cg-llansys). See ops/docker/README.md.
+#   pwsh ops/docker/llansys.ps1 start      ->  http://localhost:5080  (Mailpit: http://localhost:8025)
+# Compose group names must be lower case; the containers are named CG-llansys-*.
+name: cg-llansys
+
+services:
+  db:
+    container_name: CG-llansys-db
+    image: postgres:17
+    environment:
+      POSTGRES_DB: llansys
+      POSTGRES_USER: llansys
+      POSTGRES_PASSWORD: ${LLANSYS_DB_PASSWORD:-llansys_dev}   # local test password only
+    ports:
+      - "127.0.0.1:${LLANSYS_DB_PORT:-5433}:5432"   # also used by "dotnet run" (appsettings.Development.json)
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U llansys -d llansys"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  mailpit:
+    container_name: CG-llansys-mailpit
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:${LLANSYS_MAIL_UI_PORT:-8025}:8025"
+      - "127.0.0.1:${LLANSYS_SMTP_PORT:-1025}:1025"
+    restart: unless-stopped
+
+  # One-shot: applies pending EF Core migrations, then exits. Never runs as part of "up";
+  # llansys.ps1 runs it only when the database is behind the code (profile keeps it out of normal starts).
+  migrate:
+    container_name: CG-llansys-migrate
+    profiles: ["migrate"]
+    build:
+      context: ../..
+      dockerfile: ops/docker/Dockerfile
+      target: migrate
+    environment:
+      ConnectionStrings__Default: Host=db;Port=5432;Database=llansys;Username=llansys;Password=${LLANSYS_DB_PASSWORD:-llansys_dev}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    container_name: CG-llansys-web
+    build:
+      context: ../..
+      dockerfile: ops/docker/Dockerfile
+      target: web
+    ports:
+      - "127.0.0.1:${LLANSYS_WEB_PORT:-5080}:8080"
+    # BootstrapAdmin__Email / BootstrapAdmin__Password: copy llansys.env.example to llansys.env (git-ignored).
+    env_file:
+      - path: ./llansys.env
+        required: false
+    environment:
+      ASPNETCORE_ENVIRONMENT: Docker
+      ConnectionStrings__Default: Host=db;Port=5432;Database=llansys;Username=llansys;Password=${LLANSYS_DB_PASSWORD:-llansys_dev}
+      PublicSite__PublicOrigin: http://localhost:${LLANSYS_WEB_PORT:-5080}
+      Seed__ProductCatalogue: "true"
+      DataProtection__KeysPath: /keys     # keeps staff signed in across container rebuilds
+      Smtp__Host: mailpit
+      Smtp__Port: "1025"
+    volumes:
+      - dp-keys:/keys
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080' || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  dp-keys:

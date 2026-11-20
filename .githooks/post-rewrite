@@ -1,0 +1,6 @@
+#!/bin/sh
+# Runs after "git pull --rebase" or "git rebase".
+if [ "$1" = "rebase" ]; then
+    exec "$(git rev-parse --show-toplevel)/.githooks/run-local-docker"
+fi
+exit 0

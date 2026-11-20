@@ -1,0 +1,8 @@
+**/bin/
+**/obj/
+.git/
+.vs/
+.vscode/
+.claude/
+ops/docker/llansys.env
+**/*.user

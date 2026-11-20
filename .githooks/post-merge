@@ -1,0 +1,3 @@
+#!/bin/sh
+# Runs after "git pull" or "git merge". Enable once per clone:  pwsh ops/docker/llansys.ps1 setup-hooks
+exec "$(git rev-parse --show-toplevel)/.githooks/run-local-docker"

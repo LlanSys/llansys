@@ -1,0 +1,19 @@
+#!/bin/sh
+# Updates the local cg-llansys Docker stack after a pull. Never fails the git command.
+repo_root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+cd "$repo_root" || exit 0
+
+if command -v pwsh >/dev/null 2>&1; then
+    pwsh -NoLogo -NoProfile -File "$repo_root/ops/docker/llansys.ps1" update
+elif command -v powershell >/dev/null 2>&1; then
+    powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File "$repo_root/ops/docker/llansys.ps1" update
+else
+    printf '%s\n' "LlanSys Docker update skipped: install PowerShell (pwsh) to run the Docker helper."
+    exit 0
+fi
+
+result=$?
+if [ "$result" -ne 0 ]; then
+    printf '%s\n' "LlanSys Docker update failed (exit $result). The git pull or merge itself has completed."
+fi
+exit 0

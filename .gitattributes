@@ -1,3 +1,6 @@
 *.cs text eol=crlf
 *.razor text eol=crlf
 *.cshtml text eol=crlf
+
+# Shell scripts must keep LF line endings to run inside Git for Windows and Linux.
+.githooks/* text eol=lf
