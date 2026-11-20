@@ -17,6 +17,10 @@ RUN dotnet ef migrations bundle --project src/LlanSys.Web --configuration Releas
         --self-contained -r linux-x64 -o /app/efbundle --force
 
 FROM mcr.microsoft.com/dotnet/runtime-deps:10.0 AS migrate
+# Npgsql probes for Kerberos (GSSAPI) on connect and logs an error if the library is missing.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgssapi-krb5-2 \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=bundle /app/efbundle .
 USER $APP_UID

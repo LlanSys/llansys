@@ -97,7 +97,9 @@ jobs:
             -e ConnectionStrings__Default="Host=db;Database=llansys;Username=llansys;Password=ci" \
             -e Seed__ProductCatalogue=true llansys-web:ci
           for i in $(seq 1 30); do curl -fsS http://localhost:8080/health/ready && break; sleep 2; done
-          curl -fsS http://localhost:8080/products | grep -q "LlanEd"
+          # Read the page fully first: "curl | grep -q" fails under pipefail when grep exits early.
+          page=$(curl -fsS http://localhost:8080/products)
+          grep -q "LlanEd" <<< "$page"
           echo "Image smoke test passed."
 
       - name: Container logs on failure
