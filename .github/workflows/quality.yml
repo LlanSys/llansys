@@ -1,0 +1,105 @@
+name: Quality
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Audit, build, test and validate migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # CI=true turns on TreatWarningsAsErrors in Directory.Build.props.
+      CI: "true"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "true"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore LlanSys.slnx
+
+      - name: Audit direct and transitive dependencies
+        shell: bash
+        run: |
+          dotnet list LlanSys.slnx package --vulnerable --include-transitive | tee vulnerable.txt
+          if grep -qiE "has the following vulnerable packages" vulnerable.txt; then
+            echo "::error::Vulnerable NuGet packages found (see above)."
+            exit 1
+          fi
+
+      - name: Verify formatting
+        run: dotnet format LlanSys.slnx --verify-no-changes --severity warn --no-restore
+
+      - name: Build Release (warnings are errors)
+        run: dotnet build LlanSys.slnx --no-restore --configuration Release -p:UseSharedCompilation=false
+
+      - name: Unit and architecture tests
+        run: >-
+          dotnet test tests/LlanSys.Tests.Unit --no-build --configuration Release
+          --logger "trx;LogFileName=unit.trx" --results-directory TestResults
+
+      - name: PostgreSQL integration tests (Testcontainers)
+        run: >-
+          dotnet test tests/LlanSys.Tests.Integration --no-build --configuration Release
+          --logger "trx;LogFileName=integration.trx" --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: test-results
+          path: TestResults/*.trx
+          if-no-files-found: ignore
+
+  docker:
+    name: Docker images build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: verify
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Build web image
+        run: docker build -f ops/docker/Dockerfile --target web -t llansys-web:ci .
+
+      - name: Build migration bundle image
+        run: docker build -f ops/docker/Dockerfile --target migrate -t llansys-migrate:ci .
+
+      - name: Migrations apply to an empty database and the web image starts healthy
+        shell: bash
+        run: |
+          docker network create llansys-ci
+          docker run -d --name db --network llansys-ci -e POSTGRES_DB=llansys -e POSTGRES_USER=llansys -e POSTGRES_PASSWORD=ci postgres:17
+          for i in $(seq 1 30); do docker exec db pg_isready -U llansys -d llansys && break; sleep 2; done
+          docker run --rm --network llansys-ci -e ConnectionStrings__Default="Host=db;Database=llansys;Username=llansys;Password=ci" llansys-migrate:ci
+          docker run -d --name web --network llansys-ci -p 8080:8080 \
+            -e ConnectionStrings__Default="Host=db;Database=llansys;Username=llansys;Password=ci" \
+            -e Seed__ProductCatalogue=true llansys-web:ci
+          for i in $(seq 1 30); do curl -fsS http://localhost:8080/health/ready && break; sleep 2; done
+          curl -fsS http://localhost:8080/products | grep -q "LlanEd"
+          echo "Image smoke test passed."
+
+      - name: Container logs on failure
+        if: failure()
+        run: docker logs web || true

@@ -62,10 +62,12 @@ public static class IdentityServiceCollectionExtensions
     public static void MapAccountEndpoints(this IEndpointRouteBuilder endpoints)
     {
         // Binding a form value makes the endpoint validate the antiforgery token posted by the Blazor form.
-        endpoints.MapPost("/account/logout", async (SignInManager<ApplicationUser> signInManager, [FromForm] string? returnUrl) =>
-        {
-            await signInManager.SignOutAsync();
-            return Results.LocalRedirect("/account/login");
-        });
+        endpoints.MapPost(
+            "/account/logout",
+            async (SignInManager<ApplicationUser> signInManager, [FromForm] string? returnUrl) =>
+            {
+                await signInManager.SignOutAsync();
+                return Results.LocalRedirect("/account/login");
+            });
     }
 }

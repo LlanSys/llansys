@@ -49,10 +49,10 @@ dotnet_diagnostic.CA1062.severity = none
 dotnet_diagnostic.CA1861.severity = none
 
 # Architecture vocabulary explicitly approved for the C# application.
-[src/LC.Web/Domain/Shared/*.cs]
+[src/LlanSys.Web/Domain/Shared/*.cs]
 dotnet_diagnostic.CA1716.severity = none
 
-[src/LC.Web/Application/Features/*/Public/**/*.cs]
+[src/LlanSys.Web/Application/Features/*/{Public,Admin}/**/*.cs]
 dotnet_diagnostic.CA1716.severity = none
 
 # Readable layout in the editor, including C# written inside Razor components.
@@ -96,25 +96,38 @@ roslynator_blank_line_after_file_scoped_namespace_declaration = true
 roslynator_max_line_length = 120
 dotnet_diagnostic.RCS0056.severity = suggestion
 
-[src/LC.Web/Persistence/Migrations/*.cs]
+[src/LlanSys.Web/Persistence/Migrations/*.cs]
 generated_code = true
 dotnet_diagnostic.IDE0011.severity = none
 dotnet_diagnostic.IDE0022.severity = none
 dotnet_diagnostic.IDE0055.severity = none
 
 # Existing Blazor component names and Shared namespaces are intentional UI vocabulary.
-[src/LC.Web/SharedKernel/Components/**/*.razor.cs]
+[src/LlanSys.Web/SharedKernel/Components/**/*.razor.cs]
 dotnet_diagnostic.CA1716.severity = none
 
-[src/LC.Web/Application/Features/Identity/Shared/*.razor.cs]
+[src/LlanSys.Web/Application/Features/Identity/Shared/*.razor.cs]
 dotnet_diagnostic.CA1716.severity = none
 
-[src/LC.Web/SharedKernel/Components/Pages/Error.razor.cs]
+[src/LlanSys.Web/SharedKernel/Components/Pages/Error.razor.cs]
 dotnet_diagnostic.CA1716.severity = none
 
-[src/LC.Web/Application/Features/Leads/Admin/RetentionReview/RetentionReviewQueue.razor.cs]
+[src/LlanSys.Web/Application/Features/Leads/Admin/RetentionReview/RetentionReviewQueue.razor.cs]
 dotnet_diagnostic.CA1711.severity = none
 
 # Feature-first public audience vocabulary, including files directly in Public.
-[src/LC.Web/Application/Features/*/Public/*.cs]
+[src/LlanSys.Web/Application/Features/*/Public/*.cs]
 dotnet_diagnostic.CA1716.severity = none
+
+# ---- LlanSys preferences ----
+[*.cs]
+# File-scoped namespaces everywhere (one less indentation level).
+csharp_style_namespace_declarations = file_scoped:warning
+dotnet_diagnostic.IDE0161.severity = warning
+# Do not force "_ =" on calls whose return value is not needed.
+csharp_style_unused_value_expression_statement_preference = discard_variable:none
+dotnet_diagnostic.IDE0058.severity = none
+
+# EF Core migrations are generated: never reformat or analyse them.
+[src/**/Persistence/Migrations/*.cs]
+generated_code = true

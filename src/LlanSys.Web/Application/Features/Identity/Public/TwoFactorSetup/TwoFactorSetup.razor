@@ -65,8 +65,8 @@
                 {
                     <p class="form-error" role="alert">@error</p>
                 }
-                <label>Verification code <InputText @bind-Value="Input.Code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" /></label>
-                <ValidationMessage For="() => Input.Code" />
+                <label>Verification code <InputText @bind-Value="Input!.Code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" /></label>
+                <ValidationMessage For="() => Input!.Code" />
                 <button type="submit" class="btn btn-primary">Turn on two-factor sign-in</button>
             </EditForm>
         }
@@ -76,7 +76,8 @@
 @code {
     [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
 
-    [SupplyParameterFromForm(FormName = "verify-2fa")] private CodeInput Input { get; set; } = new();
+    // No initializer: Blazor sets form-bound properties itself and may assign null on posts.
+    [SupplyParameterFromForm(FormName = "verify-2fa")] private CodeInput? Input { get; set; }
 
     [SupplyParameterFromQuery(Name = "required")] private bool Required { get; set; }
 
@@ -96,6 +97,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        Input ??= new();
         user = await UserManager.GetUserAsync(HttpContext.User)
             ?? throw new InvalidOperationException("Signed-in user not found.");
         enabled = await UserManager.GetTwoFactorEnabledAsync(user);
@@ -132,7 +134,7 @@
 
     private async Task VerifyAsync()
     {
-        var code = Input.Code.Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal);
+        var code = Input!.Code.Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal);
         var valid = await UserManager.VerifyTwoFactorTokenAsync(user!, UserManager.Options.Tokens.AuthenticatorTokenProvider, code);
 
         if (!valid)

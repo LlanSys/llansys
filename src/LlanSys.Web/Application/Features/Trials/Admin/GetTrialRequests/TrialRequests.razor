@@ -11,6 +11,8 @@
 
 <PageTitle>Trial requests | LlanSys admin</PageTitle>
 
+<StaffErrorBoundary>
+
 <div class="admin-head">
     <h1>Trial & demo requests</h1>
     <select class="demo-input" style="width:auto" aria-label="Filter by status" @onchange="FilterAsync">
@@ -75,6 +77,7 @@ else
         </table>
     </div>
 }
+</StaffErrorBoundary>
 
 @code {
     [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;

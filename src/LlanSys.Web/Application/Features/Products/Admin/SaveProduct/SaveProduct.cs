@@ -9,8 +9,16 @@ namespace LlanSys.Web.Application.Features.Products.Admin.SaveProduct;
 
 public sealed class ProductEditorModel
 {
-    public Guid? Id { get; set; }
-    public uint Version { get; set; }
+    public Guid? Id
+    {
+        get; set;
+    }
+
+    public uint Version
+    {
+        get; set;
+    }
+
     public string Slug { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string Tagline { get; set; } = string.Empty;
@@ -20,11 +28,32 @@ public sealed class ProductEditorModel
     public string AccentColor { get; set; } = "#2563eb";
     public ProductStatus Status { get; set; } = ProductStatus.ComingSoon;
     public PublicationStatus Publication { get; set; } = PublicationStatus.Draft;
-    public int DisplayOrder { get; set; }
-    public string? DemoKey { get; set; }
-    public bool TrialEnabled { get; set; }
-    public string? SeoTitle { get; set; }
-    public string? SeoDescription { get; set; }
+
+    public int DisplayOrder
+    {
+        get; set;
+    }
+
+    public string? DemoKey
+    {
+        get; set;
+    }
+
+    public bool TrialEnabled
+    {
+        get; set;
+    }
+
+    public string? SeoTitle
+    {
+        get; set;
+    }
+
+    public string? SeoDescription
+    {
+        get; set;
+    }
+
     public List<FeatureRow> Features { get; set; } = [];
     public List<ModuleRow> Modules { get; set; } = [];
     public List<PricingRow> PricingTiers { get; set; } = [];
@@ -47,14 +76,22 @@ public sealed class ProductEditorModel
     public sealed class PricingRow
     {
         public string Name { get; set; } = string.Empty;
-        public decimal? MonthlyPriceKes { get; set; }
+
+        public decimal? MonthlyPriceKes
+        {
+            get; set;
+        }
+
         public string Unit { get; set; } = "per month";
         public string Description { get; set; } = string.Empty;
 
         /// <summary>One included item per line.</summary>
         public string Includes { get; set; } = string.Empty;
 
-        public bool Highlighted { get; set; }
+        public bool Highlighted
+        {
+            get; set;
+        }
     }
 
     public sealed class FaqRow
@@ -172,13 +209,38 @@ public sealed class SaveProduct(
                 return AppResponses.Failure<ProductEditorModel>(new("product.slug_taken", "Another product already uses that slug."));
             }
 
-            product = Product.Create(model.Slug, model.Name, model.Tagline, model.Summary, model.ProblemStatement, model.Audience,
-                model.AccentColor, string.Empty, model.Status, model.DisplayOrder, model.DemoKey, model.TrialEnabled, now);
+            product = Product.Create(
+                model.Slug,
+                model.Name,
+                model.Tagline,
+                model.Summary,
+                model.ProblemStatement,
+                model.Audience,
+                model.AccentColor,
+                string.Empty,
+                model.Status,
+                model.DisplayOrder,
+                model.DemoKey,
+                model.TrialEnabled,
+                now);
             db.Products.Add(product);
         }
 
-        product.UpdateDetails(model.Name, model.Tagline, model.Summary, model.ProblemStatement, model.Audience, model.AccentColor,
-            model.Status, model.DisplayOrder, model.DemoKey, model.TrialEnabled, model.SeoTitle, model.SeoDescription, model.Publication, now);
+        product.UpdateDetails(
+            model.Name,
+            model.Tagline,
+            model.Summary,
+            model.ProblemStatement,
+            model.Audience,
+            model.AccentColor,
+            model.Status,
+            model.DisplayOrder,
+            model.DemoKey,
+            model.TrialEnabled,
+            model.SeoTitle,
+            model.SeoDescription,
+            model.Publication,
+            now);
 
         product.SetContent(
             model.Features.Select(f => new ProductFeature(f.Title.Trim(), f.Description.Trim(), f.Icon.Trim())),

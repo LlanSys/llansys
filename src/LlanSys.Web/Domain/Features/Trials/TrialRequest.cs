@@ -11,37 +11,46 @@ public sealed class TrialRequest
     {
         get; private set;
     }
+
     public Guid ProductId
     {
         get; private set;
     }
+
     public string CompanyName { get; private set; } = string.Empty;
     public string ContactName { get; private set; } = string.Empty;
     public string ContactEmail { get; private set; } = string.Empty;
+
     public string? ContactPhone
     {
         get; private set;
     }
+
     public OrganisationSize OrganisationSize
     {
         get; private set;
     }
+
     public TrialSource Source
     {
         get; private set;
     }
+
     public string? Notes
     {
         get; private set;
     }
+
     public TrialStatus Status
     {
         get; private set;
     }
+
     public DateTimeOffset RequestedAt
     {
         get; private set;
     }
+
     public uint Version
     {
         get; private set;

@@ -2,4 +2,8 @@
   <Folder Name="/src/">
     <Project Path="src/LlanSys.Web/LlanSys.Web.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LlanSys.Tests.Unit/LlanSys.Tests.Unit.csproj" />
+    <Project Path="tests/LlanSys.Tests.Integration/LlanSys.Tests.Integration.csproj" />
+  </Folder>
 </Solution>

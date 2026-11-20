@@ -15,17 +15,23 @@
             {
                 <p class="form-error" role="alert">@error</p>
             }
-            <label>Email <InputText type="email" @bind-Value="Input.Email" autocomplete="username" /></label>
-            <ValidationMessage For="() => Input.Email" />
-            <label>Password <InputText type="password" @bind-Value="Input.Password" autocomplete="current-password" /></label>
-            <ValidationMessage For="() => Input.Password" />
+            <label>Email <InputText type="email" @bind-Value="Input!.Email" autocomplete="username" /></label>
+            <ValidationMessage For="() => Input!.Email" />
+            <label>Password <InputText type="password" @bind-Value="Input!.Password" autocomplete="current-password" /></label>
+            <ValidationMessage For="() => Input!.Password" />
             <button type="submit" class="btn btn-primary">Sign in</button>
         </EditForm>
     </div>
 </section>
 
 @code {
-    [SupplyParameterFromForm] private LoginInput Input { get; set; } = new();
+    // No initializer: Blazor sets form-bound properties itself and may assign null on posts.
+    [SupplyParameterFromForm] private LoginInput? Input { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Input ??= new();
+    }
 
     [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
 
@@ -33,7 +39,7 @@
 
     private async Task SignInAsync()
     {
-        var result = await SignInManager.PasswordSignInAsync(Input.Email, Input.Password, isPersistent: false, lockoutOnFailure: true);
+        var result = await SignInManager.PasswordSignInAsync(Input!.Email, Input!.Password, isPersistent: false, lockoutOnFailure: true);
 
         var target = LocalUrl.OrDefault(ReturnUrl, "/admin");
 

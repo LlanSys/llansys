@@ -11,6 +11,8 @@
 
 <PageTitle>@(Id is null ? "New product" : model?.Name) | LlanSys admin</PageTitle>
 
+<StaffErrorBoundary>
+
 @if (notFound)
 {
     <h1>Product not found</h1>
@@ -171,6 +173,7 @@ else if (model is not null)
         </div>
     </EditForm>
 }
+</StaffErrorBoundary>
 
 @code {
     private static readonly string[] DemoKeys = ["llaned", "llanpay", "llanpos", "llansacco", "llanassure", "llanhealth", "llanpharm"];

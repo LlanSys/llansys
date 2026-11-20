@@ -39,9 +39,25 @@ public sealed class GetTrialRequests(IDbContextFactory<ApplicationDBContext> con
         return await query
             .OrderByDescending(t => t.RequestedAt)
             .Take(200)
-            .Join(db.Products, t => t.ProductId, p => p.Id, (t, p) => new TrialRequestRow(
-                t.Id, t.Version, p.Name, t.CompanyName, t.ContactName, t.ContactEmail, t.ContactPhone,
-                t.OrganisationSize, t.Source, t.Status, t.Notes, t.RequestedAt, t.StatusChangedAt, t.StatusChangedBy))
+            .Join(
+                db.Products,
+                t => t.ProductId,
+                p => p.Id,
+                (t, p) => new TrialRequestRow(
+                    t.Id,
+                    t.Version,
+                    p.Name,
+                    t.CompanyName,
+                    t.ContactName,
+                    t.ContactEmail,
+                    t.ContactPhone,
+                    t.OrganisationSize,
+                    t.Source,
+                    t.Status,
+                    t.Notes,
+                    t.RequestedAt,
+                    t.StatusChangedAt,
+                    t.StatusChangedBy))
             .ToListAsync(cancellationToken);
     }
 }

@@ -28,10 +28,19 @@ public sealed class ProductCatalogueSeeder(IDbContextFactory<ApplicationDBContex
     private static IEnumerable<Product> Build(DateTimeOffset now)
     {
         var ed = Product.Create(
-            "llaned", "LlanEd", "Mark a stack of scripts in an evening, not a week.",
+            "llaned",
+            "LlanEd",
+            "Mark a stack of scripts in an evening, not a week.",
             "AI-assisted marking for lecturers and teachers: scan or upload bulk exam scripts, mark against your rubric, and send every learner specific feedback.",
             "A lecturer with 300 scripts spends weeks marking, feedback ends up as a single number, and moderation is painful. LlanEd reads handwritten and typed scripts, suggests marks against your marking scheme, and lets you confirm or adjust each one — you stay the examiner.",
-            "Universities, colleges, TVETs and secondary schools", "#7c3aed", "school", ProductStatus.Beta, 1, "llaned", true, now);
+            "Universities, colleges, TVETs and secondary schools",
+            "#7c3aed",
+            "school",
+            ProductStatus.Beta,
+            1,
+            "llaned",
+            true,
+            now);
         ed.SetContent(
             [
                 new("Bulk script capture", "Scan with a phone or upload PDFs; scripts are split per student and question automatically.", "scan"),
@@ -57,10 +66,19 @@ public sealed class ProductCatalogueSeeder(IDbContextFactory<ApplicationDBContex
             ]);
 
         var pay = Product.Create(
-            "llanpay", "LlanPay", "Collect, reconcile and pay out — M-Pesa, cards and bank in one place.",
+            "llanpay",
+            "LlanPay",
+            "Collect, reconcile and pay out — M-Pesa, cards and bank in one place.",
             "A payments layer for Kenyan businesses: accept M-Pesa, cards and bank transfers, reconcile them to invoices automatically, and run bulk payouts with approvals.",
             "Businesses juggle Paybill statements, bank exports and spreadsheets to work out who has paid. Fees, rent and contributions are chased manually, and paying casuals or suppliers means typing numbers one by one. LlanPay brings every channel into one ledger and matches payments to what is owed.",
-            "SMEs, schools, chamas, landlords, Saccos and every LlanSys product", "#059669", "wallet", ProductStatus.Beta, 2, "llanpay", true, now);
+            "SMEs, schools, chamas, landlords, Saccos and every LlanSys product",
+            "#059669",
+            "wallet",
+            ProductStatus.Beta,
+            2,
+            "llanpay",
+            true,
+            now);
         pay.SetContent(
             [
                 new("One ledger for all channels", "M-Pesa Paybill/Till, card and bank payments land in one view.", "merge"),
@@ -85,10 +103,19 @@ public sealed class ProductCatalogueSeeder(IDbContextFactory<ApplicationDBContex
             ]);
 
         var pos = Product.Create(
-            "llanpos", "LlanPOS", "Sell faster, count stock less, see profit daily.",
+            "llanpos",
+            "LlanPOS",
+            "Sell faster, count stock less, see profit daily.",
             "A point-of-sale system for shops, supermarkets, hardware stores and restaurants, with M-Pesa checkout, inventory and eTIMS-ready receipts.",
             "Owners cannot see what sold, what was stolen and what is running out until month-end. LlanPOS gives every till M-Pesa checkout, live stock and daily profit, from one branch to many.",
-            "Retail shops, supermarkets, hardware, restaurants and multi-branch businesses", "#ea580c", "store", ProductStatus.Beta, 3, "llanpos", true, now);
+            "Retail shops, supermarkets, hardware, restaurants and multi-branch businesses",
+            "#ea580c",
+            "store",
+            ProductStatus.Beta,
+            3,
+            "llanpos",
+            true,
+            now);
         pos.SetContent(
             [
                 new("Fast checkout", "Barcode, search or quick keys; cash, M-Pesa STK push and card.", "cart"),
@@ -109,10 +136,19 @@ public sealed class ProductCatalogueSeeder(IDbContextFactory<ApplicationDBContex
             [new("Do I need special hardware?", "No. LlanPOS runs on a tablet, laptop or Android POS device; barcode scanners and receipt printers are optional.")]);
 
         var sacco = Product.Create(
-            "llansacco", "LlanSacco", "Run your Sacco on one trusted system.",
+            "llansacco",
+            "LlanSacco",
+            "Run your Sacco on one trusted system.",
             "Core Sacco management: membership, savings, shares, loans, guarantors, dividends and SASRA reporting, with a member app and M-Pesa integration.",
             "Many Saccos run on spreadsheets or ageing desktop software, so members wait days for statements and loan decisions, and SASRA returns take weeks to prepare.",
-            "Deposit-taking and non-deposit-taking Saccos, chamas and investment groups", "#0d9488", "bank", ProductStatus.Beta, 4, "llansacco", true, now);
+            "Deposit-taking and non-deposit-taking Saccos, chamas and investment groups",
+            "#0d9488",
+            "bank",
+            ProductStatus.Beta,
+            4,
+            "llansacco",
+            true,
+            now);
         sacco.SetContent(
             [
                 new("Members & shares", "Registration, KYC, nominees, shares and savings accounts.", "users"),
@@ -129,10 +165,19 @@ public sealed class ProductCatalogueSeeder(IDbContextFactory<ApplicationDBContex
             [new("Can you migrate our existing data?", "Yes. We migrate members, balances and loan history and reconcile them with you before go-live.")]);
 
         var assure = Product.Create(
-            "llanassure", "LlanAssure", "Every client, policy and renewal — never missed again.",
+            "llanassure",
+            "LlanAssure",
+            "Every client, policy and renewal — never missed again.",
             "A practice-management system for insurance agents and brokers: clients, policies, renewals, claims follow-up and commission tracking.",
             "Agents lose commission when renewals slip, and brokers reconcile commission statements from many underwriters by hand.",
-            "Independent agents, agencies and brokerage firms", "#2563eb", "shield", ProductStatus.Beta, 5, "llanassure", true, now);
+            "Independent agents, agencies and brokerage firms",
+            "#2563eb",
+            "shield",
+            ProductStatus.Beta,
+            5,
+            "llanassure",
+            true,
+            now);
         assure.SetContent(
             [
                 new("Client & policy book", "Every client, policy, vehicle and document in one place.", "folder"),
@@ -149,10 +194,19 @@ public sealed class ProductCatalogueSeeder(IDbContextFactory<ApplicationDBContex
             []);
 
         var health = Product.Create(
-            "llanhealth", "LlanHealth", "A hospital information system built for Kenyan facilities.",
+            "llanhealth",
+            "LlanHealth",
+            "A hospital information system built for Kenyan facilities.",
             "HMIS for clinics, health centres and hospitals: registration, triage, consultation, lab, pharmacy, billing, SHA claims and reporting.",
             "Patients repeat their history at every desk, paper files go missing, and insurance claims are rejected for incomplete documentation.",
-            "Clinics, medical centres, nursing homes and hospitals", "#dc2626", "heart", ProductStatus.ComingSoon, 6, "llanhealth", false, now);
+            "Clinics, medical centres, nursing homes and hospitals",
+            "#dc2626",
+            "heart",
+            ProductStatus.ComingSoon,
+            6,
+            "llanhealth",
+            false,
+            now);
         health.SetContent(
             [
                 new("Patient journey", "Registration → triage → consultation → lab → pharmacy → billing in one flow.", "route"),
@@ -166,10 +220,19 @@ public sealed class ProductCatalogueSeeder(IDbContextFactory<ApplicationDBContex
             []);
 
         var pharm = Product.Create(
-            "llanpharm", "LlanPharm", "Pharmacy stock, sales and compliance under control.",
+            "llanpharm",
+            "LlanPharm",
+            "Pharmacy stock, sales and compliance under control.",
             "Pharmacy management for retail and hospital pharmacies: batch and expiry tracking, prescription dispensing, sales and supplier orders.",
             "Expired stock eats margin, controlled drugs need careful records, and stock-outs send customers to the competitor next door.",
-            "Retail pharmacies, chains and hospital pharmacies", "#16a34a", "pill", ProductStatus.ComingSoon, 7, "llanpharm", false, now);
+            "Retail pharmacies, chains and hospital pharmacies",
+            "#16a34a",
+            "pill",
+            ProductStatus.ComingSoon,
+            7,
+            "llanpharm",
+            false,
+            now);
         pharm.SetContent(
             [
                 new("Batch & expiry tracking", "FEFO dispensing and early expiry alerts.", "calendar"),

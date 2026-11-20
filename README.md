@@ -32,6 +32,26 @@ It never fails the pull, and skips if Docker isn't running or the stack was neve
 (http://localhost:5064, uses the same database). New migration: `dotnet ef migrations add <Name> -o Persistence/Migrations`
 in `src/LlanSys.Web`, then `llansys.ps1 migrate`.
 
+### Tests and quality checks
+
+```powershell
+dotnet test LlanSys.slnx                                            # unit + architecture + integration (needs Docker)
+dotnet format LlanSys.slnx --verify-no-changes --severity warn      # formatting, as CI runs it
+```
+
+- `tests/LlanSys.Tests.Unit`: domain rules, validators, security helpers, and architecture rules
+  (layer boundaries, feature-first folders, no WebAssembly/MediatR, migrations match the model).
+- `tests/LlanSys.Tests.Integration`: the real app against a throwaway PostgreSQL container (Testcontainers):
+  public pages and security headers, admin access by role and two-factor, trial requests, product edit conflicts.
+- GitHub Actions (`.github/workflows/quality.yml`) runs on every push and pull request: dependency audit, format check,
+  Release build with warnings as errors, both test suites, then builds the Docker images and smoke-tests them
+  (migrations on an empty database, site healthy).
+
+Security headers and the Content-Security-Policy are set in `SharedKernel/Security`. Third-party scripts or frames
+(for example a CAPTCHA) are allowed through `SecurityHeaders:Extra*Sources` in configuration; set
+`SecurityHeaders:CspReportOnly=true` to trial a policy change without blocking anything (violations are logged).
+Every response carries an `X-Request-ID`; the same reference is shown on the error page and printed on each log line.
+
 ### Admin sign-in
 
 In Docker the first admin comes from `ops/docker/llansys.env` (git-ignored). With `dotnet run` it comes from user-secrets (never commit these):
@@ -55,3 +75,4 @@ Done: product catalogue (7 products), Home, Products, product detail with pricin
 Done: two-factor sign-in (authenticator app + recovery codes) required for all staff.
 Next: staff user management, other content types (industries, case studies, insights, legal), enquiry form + email outbox, legal pages, sitemap, tests, production deployment.
 Done: local Docker compose group cg-llansys with automatic, skip-if-current migrations on pull.
+Done: security headers + CSP, error page with reference ID, unit/architecture/integration tests, CI with warnings as errors.

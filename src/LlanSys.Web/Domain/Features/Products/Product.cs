@@ -12,6 +12,7 @@ public sealed class Product
     {
         get; private set;
     }
+
     public string Slug { get; private set; } = string.Empty;
     public string Name { get; private set; } = string.Empty;
     public string Tagline { get; private set; } = string.Empty;
@@ -20,38 +21,47 @@ public sealed class Product
     public string Audience { get; private set; } = string.Empty;
     public string AccentColor { get; private set; } = "#2563eb";
     public string Icon { get; private set; } = string.Empty;
+
     public ProductStatus Status
     {
         get; private set;
     }
+
     public PublicationStatus Publication
     {
         get; private set;
     }
+
     public int DisplayOrder
     {
         get; private set;
     }
+
     public string? DemoKey
     {
         get; private set;
     }
+
     public bool TrialEnabled
     {
         get; private set;
     }
+
     public string? SeoTitle
     {
         get; private set;
     }
+
     public string? SeoDescription
     {
         get; private set;
     }
+
     public DateTimeOffset UpdatedAt
     {
         get; private set;
     }
+
     public uint Version
     {
         get; private set;

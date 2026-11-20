@@ -34,9 +34,23 @@ public sealed class GetProductDetail(IDbContextFactory<ApplicationDBContext> con
             .AsNoTracking()
             .Where(p => p.Slug == slug && p.Publication == PublicationStatus.Published)
             .Select(p => new ProductDetailView(
-                p.Id, p.Slug, p.Name, p.Tagline, p.Summary, p.ProblemStatement, p.Audience, p.AccentColor,
-                p.Status, p.DemoKey, p.TrialEnabled, p.SeoTitle, p.SeoDescription,
-                p.Features, p.Modules, p.PricingTiers, p.Faqs))
+                p.Id,
+                p.Slug,
+                p.Name,
+                p.Tagline,
+                p.Summary,
+                p.ProblemStatement,
+                p.Audience,
+                p.AccentColor,
+                p.Status,
+                p.DemoKey,
+                p.TrialEnabled,
+                p.SeoTitle,
+                p.SeoDescription,
+                p.Features,
+                p.Modules,
+                p.PricingTiers,
+                p.Faqs))
             .SingleOrDefaultAsync(cancellationToken);
     }
 }

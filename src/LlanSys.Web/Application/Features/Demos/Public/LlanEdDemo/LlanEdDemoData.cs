@@ -10,10 +10,12 @@ public sealed class DemoScript(string student, string admission, IReadOnlyList<i
     public int[] Final { get; } = [.. suggested];
     public IReadOnlyList<string> Feedback { get; } = feedback;
     public bool LowConfidence { get; } = lowConfidence;
+
     public bool Confirmed
     {
         get; set;
     }
+
     public int Total => Final.Sum();
 }
 

@@ -20,9 +20,9 @@
             <input type="hidden" name="Input.UseRecovery" value="@(UseRecovery ? "true" : "false")" />
             <label>
                 @(UseRecovery ? "Recovery code" : "Authentication code")
-                <InputText @bind-Value="Input.Code" autocomplete="one-time-code" inputmode="@(UseRecovery ? "text" : "numeric")" />
+                <InputText @bind-Value="Input!.Code" autocomplete="one-time-code" inputmode="@(UseRecovery ? "text" : "numeric")" />
             </label>
-            <ValidationMessage For="() => Input.Code" />
+            <ValidationMessage For="() => Input!.Code" />
             <button type="submit" class="btn btn-primary">Verify</button>
         </EditForm>
 
@@ -40,18 +40,20 @@
 </section>
 
 @code {
-    [SupplyParameterFromForm] private CodeInput Input { get; set; } = new();
+    // No initializer: Blazor sets form-bound properties itself and may assign null on posts.
+    [SupplyParameterFromForm] private CodeInput? Input { get; set; }
 
     [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
 
     [SupplyParameterFromQuery(Name = "recovery")] private bool RecoveryQuery { get; set; }
 
-    private bool UseRecovery => RecoveryQuery || Input.UseRecovery;
+    private bool UseRecovery => RecoveryQuery || Input!.UseRecovery;
 
     private string? error;
 
     protected override async Task OnInitializedAsync()
     {
+        Input ??= new();
         // Only reachable after a correct password: the two-factor cookie identifies the pending user.
         if (await SignInManager.GetTwoFactorAuthenticationUserAsync() is null)
         {
@@ -61,10 +63,10 @@
 
     private async Task VerifyAsync()
     {
-        var code = Input.Code.Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal);
+        var code = Input!.Code.Replace(" ", string.Empty, StringComparison.Ordinal).Replace("-", string.Empty, StringComparison.Ordinal);
 
         var result = UseRecovery
-            ? await SignInManager.TwoFactorRecoveryCodeSignInAsync(Input.Code.Replace(" ", string.Empty, StringComparison.Ordinal))
+            ? await SignInManager.TwoFactorRecoveryCodeSignInAsync(Input!.Code.Replace(" ", string.Empty, StringComparison.Ordinal))
             : await SignInManager.TwoFactorAuthenticatorSignInAsync(code, isPersistent: false, rememberClient: false);
 
         if (result.Succeeded)

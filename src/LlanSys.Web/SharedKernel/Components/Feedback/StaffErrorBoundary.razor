@@ -1,0 +1,30 @@
+@inherits ErrorBoundary
+@inject ILogger<StaffErrorBoundary> Logger
+
+@if (CurrentException is null)
+{
+    @ChildContent
+}
+else
+{
+    <div class="admin-panel" role="alert">
+        <h2>Something went wrong on this page.</h2>
+        <p>The error has been logged. Reference: <code>@reference</code></p>
+        <div class="actions">
+            <button type="button" class="btn btn-secondary btn-sm" @onclick="Recover">Try again</button>
+            <a class="btn btn-secondary btn-sm" href="admin" data-enhance-nav="false">Back to dashboard</a>
+        </div>
+    </div>
+}
+
+@code {
+    private string? reference;
+
+    // Interactive (circuit) errors happen outside an HTTP request, so they get their own reference.
+    protected override Task OnErrorAsync(Exception exception)
+    {
+        reference = Guid.NewGuid().ToString("N")[..12];
+        StaffErrorLog.Unhandled(Logger, exception, reference);
+        return Task.CompletedTask;
+    }
+}

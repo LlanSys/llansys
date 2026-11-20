@@ -14,15 +14,19 @@ public sealed class RequestTrialRequest
     public string CompanyName { get; set; } = string.Empty;
     public string ContactName { get; set; } = string.Empty;
     public string ContactEmail { get; set; } = string.Empty;
+
     public string? ContactPhone
     {
         get; set;
     }
+
     public OrganisationSize OrganisationSize { get; set; } = OrganisationSize.Small;
+
     public TrialSource Source
     {
         get; set;
     }
+
     public string? Notes
     {
         get; set;

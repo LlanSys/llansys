@@ -2,16 +2,25 @@ using LlanSys.Web.Application.Extensions;
 using LlanSys.Web.Infrastructure.Features.Identity;
 using LlanSys.Web.Persistence;
 using LlanSys.Web.SharedKernel.Components.Hosting;
+using LlanSys.Web.SharedKernel.Security;
+using LlanSys.Web.SharedKernel.Web;
 using Microsoft.AspNetCore.DataProtection;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Host.UseSerilog((context, services, configuration) => configuration
-    .ReadFrom.Configuration(context.Configuration)
-    .ReadFrom.Services(services)
-    .Enrich.FromLogContext()
-    .WriteTo.Console(formatProvider: System.Globalization.CultureInfo.InvariantCulture));
+    .ReadFrom
+    .Configuration(context.Configuration)
+    .ReadFrom
+    .Services(services)
+    .Enrich
+    .FromLogContext()
+    .WriteTo
+    .Console(
+        // {RequestReference} is the code shown on the error page, so a visitor's report can be found in the logs.
+        outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {RequestReference} {Message:lj}{NewLine}{Exception}",
+        formatProvider: System.Globalization.CultureInfo.InvariantCulture));
 
 builder.Services.AddSingleton(TimeProvider.System);
 
@@ -22,7 +31,9 @@ if (builder.Configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath
         .SetApplicationName("LlanSys")
         .PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 }
+
 builder.Services.AddPersistence(builder.Configuration);
+builder.Services.AddSecurityHeaders(builder.Configuration);
 builder.Services.AddStaffIdentity();
 builder.Services.AddApplicationOperations();
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
@@ -31,6 +42,10 @@ var app = builder.Build();
 
 await app.InitializeBootstrapAdminAsync();
 await app.SeedProductCatalogueAsync();
+
+// First, so error pages and status-code pages also carry the reference ID and security headers.
+app.UseMiddleware<RequestReferenceMiddleware>();
+app.UseMiddleware<SecurityHeadersMiddleware>();
 
 if (!app.Environment.IsDevelopment())
 {
@@ -50,6 +65,7 @@ app.MapStaticAssets();
 app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new() { Predicate = r => r.Tags.Contains("ready") });
 app.MapAccountEndpoints();
+app.MapCspReportEndpoint();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 
