@@ -1,0 +1,144 @@
+@page "/admin/roles"
+@layout AdminLayout
+@rendermode InteractiveServer
+@attribute [Authorize(Policy = StaffPolicies.ManageRoles)]
+@using LlanSys.Web.Application.Features.Staff.Common
+@using LlanSys.Web.Domain.Features.Staff
+@using LlanSys.Web.Infrastructure.Features.Identity
+@inject ManageRoles Roles
+
+<PageTitle>Roles | LlanSys admin</PageTitle>
+
+<StaffErrorBoundary>
+    <div class="admin-head">
+        <h1>Roles and permissions</h1>
+        <button class="btn btn-primary btn-sm" @onclick="StartNew">+ New role</button>
+    </div>
+
+    @if (message is not null)
+    {
+        <div class="alert @(ok ? "alert-ok" : "alert-error")" role="status">@message</div>
+    }
+
+    @if (editing)
+    {
+        <div class="admin-panel admin-form">
+            <h2>@(editId is null ? "New role" : $"Edit {editName}")</h2>
+            @if (editId is null)
+            {
+                <label>Role name <input @bind="editName" maxlength="40" /></label>
+            }
+            @foreach (var group in StaffPermissions.All.GroupBy(p => p.Group))
+            {
+                <h3 style="margin-top:14px">@group.Key</h3>
+                @foreach (var p in group)
+                {
+                    <label class="check @(actor.Has(p.Key) ? null : "muted")">
+                        <input type="checkbox" checked="@editPermissions.Contains(p.Key)" disabled="@(!actor.Has(p.Key))"
+                               @onchange="e => Toggle(p.Key, e.Value is true)" />
+                        <span>@p.Description <span class="small muted">(@p.Key)</span></span>
+                    </label>
+                }
+            }
+            <div class="actions">
+                <button class="btn btn-primary btn-sm" @onclick="SaveAsync">Save role</button>
+                <button class="btn btn-secondary btn-sm" @onclick="() => editing = false">Cancel</button>
+            </div>
+            <p class="muted small">Changes apply to everyone in the role within 5 minutes.</p>
+        </div>
+    }
+
+    <div class="table-wrap">
+        <table class="admin-table">
+            <thead><tr><th>Role</th><th>Can</th><th>Members</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var r in roles)
+                {
+                    <tr>
+                        <td><strong>@r.Name</strong> @(r.IsBuiltIn ? " (built-in)" : null)</td>
+                        <td class="small">@(r.IsLocked ? "Everything, always" : string.Join(", ", r.Permissions.Select(Describe)))</td>
+                        <td>@r.Members</td>
+                        <td>
+                            @if (!r.IsLocked)
+                            {
+                                <button class="btn btn-sm btn-secondary" @onclick="() => Edit(r)">Edit</button>
+                            }
+                            @if (!r.IsBuiltIn && r.Members == 0)
+                            {
+                                <button class="btn btn-sm btn-secondary" style="margin-left:4px" @onclick="() => DeleteAsync(r.Id)">Delete</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</StaffErrorBoundary>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private IReadOnlyList<RoleView> roles = [];
+    private StaffActor actor = default!;
+    private bool editing;
+    private string? editId;
+    private string editName = string.Empty;
+    private HashSet<string> editPermissions = [];
+    private string? message;
+    private bool ok;
+
+    protected override async Task OnInitializedAsync()
+    {
+        actor = StaffActor.From((await AuthState).User);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync() => roles = await Roles.ListAsync(CancellationToken.None);
+
+    private void StartNew()
+    {
+        editing = true;
+        editId = null;
+        editName = string.Empty;
+        editPermissions = [];
+    }
+
+    private void Edit(RoleView role)
+    {
+        editing = true;
+        editId = role.Id;
+        editName = role.Name;
+        editPermissions = [.. role.Permissions];
+    }
+
+    private void Toggle(string permission, bool on)
+    {
+        if (on)
+        {
+            editPermissions.Add(permission);
+        }
+        else
+        {
+            editPermissions.Remove(permission);
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        var response = await Roles.SaveAsync(editId, editName, [.. editPermissions], actor, CancellationToken.None);
+        ok = response.IsSuccess;
+        message = response.Message;
+        editing = !ok;
+        await LoadAsync();
+    }
+
+    private async Task DeleteAsync(string id)
+    {
+        var response = await Roles.DeleteAsync(id, actor, CancellationToken.None);
+        ok = response.IsSuccess;
+        message = response.Message;
+        await LoadAsync();
+    }
+
+    private static string Describe(string key) => StaffPermissions.All.FirstOrDefault(p => p.Key == key)?.Description ?? key;
+}

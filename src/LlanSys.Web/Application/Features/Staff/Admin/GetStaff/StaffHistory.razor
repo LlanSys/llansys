@@ -1,0 +1,40 @@
+@page "/admin/staff/history"
+@layout AdminLayout
+@attribute [Authorize(Policy = StaffPolicies.ViewStaff)]
+@using System.Globalization
+@using LlanSys.Web.Infrastructure.Features.Identity
+@inject GetStaff Query
+
+<PageTitle>Staff change history | LlanSys admin</PageTitle>
+
+<div class="admin-head">
+    <div>
+        <a href="admin/staff" class="small">← Staff</a>
+        <h1>Change history</h1>
+    </div>
+</div>
+<p class="muted small">Every invitation, role change, deactivation, two-factor reset, password reset and role edit. Entries can't be edited or deleted.</p>
+
+<div class="table-wrap">
+    <table class="admin-table">
+        <thead><tr><th>When</th><th>Who</th><th>Account / role</th><th>What</th><th>Details</th></tr></thead>
+        <tbody>
+            @foreach (var c in rows)
+            {
+                <tr>
+                    <td class="small">@c.At.ToLocalTime().ToString("d MMM yyyy HH:mm", CultureInfo.InvariantCulture)</td>
+                    <td>@c.Actor</td>
+                    <td>@c.Target</td>
+                    <td><strong>@c.Action</strong></td>
+                    <td class="small">@c.Detail</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    private IReadOnlyList<StaffChangeRow> rows = [];
+
+    protected override async Task OnInitializedAsync() => rows = await Query.HistoryAsync(null, 500, CancellationToken.None);
+}

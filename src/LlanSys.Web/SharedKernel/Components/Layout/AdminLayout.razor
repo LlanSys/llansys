@@ -11,8 +11,18 @@
             </AuthorizeView>
             <AuthorizeView Policy="@StaffPolicies.ManageLeads">
                 <NavLink href="admin/leads">Inbox</NavLink>
+            </AuthorizeView>
+            <AuthorizeView Policy="@StaffPolicies.ManageTrials">
                 <NavLink href="admin/trials">Trial requests</NavLink>
+            </AuthorizeView>
+            <AuthorizeView Policy="@StaffPolicies.ManageEmail">
                 <NavLink href="admin/email">Email delivery</NavLink>
+            </AuthorizeView>
+            <AuthorizeView Policy="@StaffPolicies.ViewStaff">
+                <NavLink href="admin/staff">Staff</NavLink>
+            </AuthorizeView>
+            <AuthorizeView Policy="@StaffPolicies.ManageRoles">
+                <NavLink href="admin/roles">Roles</NavLink>
             </AuthorizeView>
             <a href="" target="_blank">View site ↗</a>
         </nav>

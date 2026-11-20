@@ -87,7 +87,22 @@ dotnet user-secrets set "BootstrapAdmin:Email" "you@example.com" --project src/L
 dotnet user-secrets set "BootstrapAdmin:Password" "<12+ characters>" --project src/LlanSys.Web
 ```
 
-Then sign in at `/account/login`. Every staff account must set up an authenticator app (two-factor sign-in) before reaching `/admin`. Roles: **Admin** (everything), **Editor** (products), **Sales** (trial requests).
+Then sign in at `/account/login`. Every staff account must set up an authenticator app (two-factor sign-in) before reaching `/admin`.
+
+### Staff and permissions
+
+Access is permission-based: roles hold permissions (`products.edit`, `leads.manage`, `trials.manage`, `email.manage`,
+`staff.view`, `staff.manage`, `roles.manage`) and every admin page and operation checks the permission it needs.
+
+- Built-in roles: **Admin** (every permission, locked), **Editor** (products), **Sales** (inbox, trials, email delivery).
+  Create more under **Admin → Roles**.
+- **Admin → Staff**: invite people by email (single-use link, 3 days), change roles, deactivate/reactivate with a reason,
+  reset someone's two-factor after a lost phone, resend invitations, send password resets. Staff can also use
+  "Forgot your password?" on the sign-in page.
+- Nobody can grant or remove access they don't hold themselves, change an account with more access than theirs,
+  deactivate themselves, or remove the last active Admin.
+- Reducing access rotates the person's security stamp, so their open sessions end within 5 minutes.
+- Every change is recorded in **Admin → Staff → Change history** (append-only).
 
 ## Layout
 
@@ -100,6 +115,7 @@ Then sign in at `/account/login`. Every staff account must set up an authenticat
 Done: product catalogue (7 products), Home, Products, product detail with pricing/FAQ, interactive demos for all 7 products, trial/waitlist request, admin area (sign-in, product editor with conflict detection, trial request pipeline).
 Done: two-factor sign-in (authenticator app + recovery codes) required for all staff.
 Done: lead forms (contact, demo, support, partners, newsletter, privacy request), admin inbox, email outbox with switchable providers, Turnstile, rate limits.
-Next: staff user management, other content types (industries, case studies, insights, legal), legal pages, sitemap, production deployment.
+Done: staff management (invitations, permission-based roles, deactivation, 2FA reset, password reset, change history).
+Next: other content types (industries, case studies, insights, legal), legal pages, sitemap, production deployment.
 Done: local Docker compose group cg-llansys with automatic, skip-if-current migrations on pull.
 Done: security headers + CSP, error page with reference ID, unit/architecture/integration tests, CI with warnings as errors.

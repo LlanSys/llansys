@@ -247,3 +247,9 @@ button.link { background: none; border: 0; padding: 0; color: var(--brand); font
 .captcha { margin-top: 12px; min-height: 65px; }
 .filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .filters select { font: inherit; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; }
+
+/* ---------- Staff ---------- */
+.role-picker { display: grid; gap: 8px; margin: 8px 0 14px; }
+.admin-form .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; }
+.admin-form .check input { width: auto; margin-top: 4px; }
+.admin-form h3 { font-size: .85rem; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-soft); }

@@ -1,0 +1,18 @@
+@using LlanSys.Web.Application.Features.Staff.Admin.GetStaff
+
+@if (!Row.IsActive)
+{
+    <span class="pill bad">Deactivated</span>
+}
+else if (Row.InvitationPending)
+{
+    <span class="pill warn">Invited</span>
+}
+else
+{
+    <span class="pill good">Active</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public StaffRow Row { get; set; } = default!;
+}

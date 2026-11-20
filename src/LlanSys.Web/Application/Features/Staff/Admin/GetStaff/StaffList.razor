@@ -1,0 +1,42 @@
+@page "/admin/staff"
+@layout AdminLayout
+@attribute [Authorize(Policy = StaffPolicies.ViewStaff)]
+@using System.Globalization
+@using LlanSys.Web.Infrastructure.Features.Identity
+@inject GetStaff Query
+
+<PageTitle>Staff | LlanSys admin</PageTitle>
+
+<div class="admin-head">
+    <h1>Staff</h1>
+    <div class="actions" style="margin:0">
+        <a class="btn btn-secondary btn-sm" href="admin/staff/history">Change history</a>
+        <AuthorizeView Policy="@StaffPolicies.ManageStaff">
+            <a class="btn btn-primary btn-sm" href="admin/staff/invite">+ Invite staff</a>
+        </AuthorizeView>
+    </div>
+</div>
+
+<div class="table-wrap">
+    <table class="admin-table">
+        <thead><tr><th>Name</th><th>Roles</th><th>Status</th><th>Two-factor</th><th>Added</th></tr></thead>
+        <tbody>
+            @foreach (var u in rows)
+            {
+                <tr>
+                    <td><a href="admin/staff/@u.Id"><strong>@u.DisplayName</strong></a><br /><span class="muted small">@u.Email</span></td>
+                    <td>@string.Join(", ", u.Roles)</td>
+                    <td><StaffStatusBadge Row="u" /></td>
+                    <td>@(u.TwoFactorEnabled ? "On" : u.InvitationPending ? "—" : "Not set up")</td>
+                    <td class="small">@u.CreatedAt.ToLocalTime().ToString("d MMM yyyy", CultureInfo.InvariantCulture)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    private IReadOnlyList<StaffRow> rows = [];
+
+    protected override async Task OnInitializedAsync() => rows = await Query.ListAsync(CancellationToken.None);
+}

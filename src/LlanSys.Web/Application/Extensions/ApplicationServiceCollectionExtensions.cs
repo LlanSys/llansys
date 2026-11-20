@@ -2,6 +2,11 @@ using FluentValidation;
 using LlanSys.Web.Application.Features.Leads.Admin.WorkLead;
 using LlanSys.Web.Application.Features.Leads.Public.SubmitLead;
 using LlanSys.Web.Application.Features.Products.Admin.SaveProduct;
+using LlanSys.Web.Application.Features.Staff.Admin.ChangeStaffAccess;
+using LlanSys.Web.Application.Features.Staff.Admin.GetStaff;
+using LlanSys.Web.Application.Features.Staff.Admin.InviteStaff;
+using LlanSys.Web.Application.Features.Staff.Admin.ManageRoles;
+using LlanSys.Web.Application.Features.Staff.Public.AccountRecovery;
 using LlanSys.Web.Application.Features.Products.Public.GetProductDetail;
 using LlanSys.Web.Application.Features.Products.Public.GetProducts;
 using LlanSys.Web.Application.Features.Trials.Admin.GetTrialRequests;
@@ -31,6 +36,13 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<SubmitLead>();
         services.AddScoped<IValidator<SubmitLeadRequest>, SubmitLeadValidator>();
         services.AddScoped<WorkLead>();
+
+        // Staff
+        services.AddScoped<GetStaff>();
+        services.AddScoped<InviteStaff>();
+        services.AddScoped<ChangeStaffAccess>();
+        services.AddScoped<ManageRoles>();
+        services.AddScoped<AccountRecovery>();
 
         return services;
     }

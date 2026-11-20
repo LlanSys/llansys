@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using LlanSys.Web.Domain.Features.Staff;
 using Microsoft.AspNetCore.Identity;
 
 namespace LlanSys.Web.Infrastructure.Features.Identity;
@@ -14,11 +16,23 @@ public sealed class BootstrapAdminService(
 {
     public async Task EnsureAsync()
     {
-        foreach (var role in StaffRoles.All)
+        foreach (var (roleName, defaults) in BuiltInRoles.DefaultPermissions)
         {
-            if (!await roles.RoleExistsAsync(role))
+            var role = await roles.FindByNameAsync(roleName);
+            if (role is null)
             {
-                await roles.CreateAsync(new IdentityRole(role));
+                role = new IdentityRole(roleName);
+                await roles.CreateAsync(role);
+            }
+
+            var granted = (await roles.GetClaimsAsync(role)).Where(c => c.Type == StaffPermissions.ClaimType).Select(c => c.Value).ToHashSet();
+
+            // Admin always holds every permission (including ones added in later releases). Other built-in roles
+            // get their defaults only when new, so changes made in the admin are kept.
+            var missing = roleName == BuiltInRoles.Admin || granted.Count == 0 ? defaults.Except(granted) : [];
+            foreach (var permission in missing)
+            {
+                await roles.AddClaimAsync(role, new Claim(StaffPermissions.ClaimType, permission));
             }
         }
 
@@ -35,7 +49,7 @@ public sealed class BootstrapAdminService(
             return;
         }
 
-        var user = new ApplicationUser { UserName = email, Email = email, EmailConfirmed = true, DisplayName = "Administrator" };
+        var user = new ApplicationUser { UserName = email, Email = email, EmailConfirmed = true, DisplayName = "Administrator", CreatedAt = DateTimeOffset.UtcNow };
         var result = await users.CreateAsync(user, password);
         if (!result.Succeeded)
         {

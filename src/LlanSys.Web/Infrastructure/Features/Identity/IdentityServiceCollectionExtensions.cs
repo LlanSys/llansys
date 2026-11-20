@@ -1,3 +1,4 @@
+using LlanSys.Web.Domain.Features.Staff;
 using LlanSys.Web.Persistence.DataContext;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -39,10 +40,16 @@ public static class IdentityServiceCollectionExtensions
             options.SlidingExpiration = true;
         });
 
-        services.AddAuthorizationBuilder()
-            .AddPolicy(StaffPolicies.Staff, p => p.RequireRole(StaffRoles.All))
-            .AddPolicy(StaffPolicies.ManageContent, p => p.RequireRole(StaffRoles.Admin, StaffRoles.Editor))
-            .AddPolicy(StaffPolicies.ManageLeads, p => p.RequireRole(StaffRoles.Admin, StaffRoles.Sales));
+        // One policy per permission: the user needs that permission claim, which comes from their roles.
+        var authorization = services.AddAuthorizationBuilder()
+            .AddPolicy(StaffPolicies.Staff, p => p.RequireAuthenticatedUser().RequireClaim(StaffPermissions.ClaimType));
+        foreach (var permission in StaffPermissions.All)
+        {
+            authorization.AddPolicy(permission.Key, p => p.RequireAuthenticatedUser().RequireClaim(StaffPermissions.ClaimType, permission.Key));
+        }
+
+        // Invitation and password-reset links expire.
+        services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromDays(3));
 
         // Cookie sessions are rechecked against the database often, so role or password changes apply quickly.
         services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(5));

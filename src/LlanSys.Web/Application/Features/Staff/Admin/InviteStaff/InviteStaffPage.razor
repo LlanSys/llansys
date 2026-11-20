@@ -1,0 +1,69 @@
+@page "/admin/staff/invite"
+@layout AdminLayout
+@rendermode InteractiveServer
+@attribute [Authorize(Policy = StaffPolicies.ManageStaff)]
+@using LlanSys.Web.Application.Features.Staff.Admin.ManageRoles
+@using LlanSys.Web.Application.Features.Staff.Common
+@using LlanSys.Web.Infrastructure.Features.Identity
+@inject InviteStaff Handler
+@inject ManageRoles Roles
+@inject NavigationManager Navigation
+
+<PageTitle>Invite staff | LlanSys admin</PageTitle>
+
+<StaffErrorBoundary>
+    <div class="admin-head">
+        <div>
+            <a href="admin/staff" class="small">← Staff</a>
+            <h1>Invite a staff member</h1>
+        </div>
+    </div>
+
+    @if (error is not null)
+    {
+        <div class="alert alert-error" role="alert">@error</div>
+    }
+
+    <div class="admin-panel admin-form" style="max-width:640px">
+        <label>Name <input @bind="displayName" maxlength="120" autocomplete="off" /></label>
+        <label style="margin-top:10px">Work email <input type="email" @bind="email" maxlength="254" autocomplete="off" /></label>
+
+        <h2 style="margin-top:18px">Roles</h2>
+        <RolePicker Roles="roles" Actor="actor" Selected="selected" />
+
+        <p class="muted small">They'll get an email with a link to choose a password (valid for 3 days), then set up two-factor sign-in.</p>
+        <button class="btn btn-primary" @onclick="InviteAsync" disabled="@busy">@(busy ? "Sending…" : "Send invitation")</button>
+    </div>
+</StaffErrorBoundary>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private IReadOnlyList<RoleView> roles = [];
+    private readonly HashSet<string> selected = [];
+    private StaffActor actor = default!;
+    private string displayName = string.Empty;
+    private string email = string.Empty;
+    private string? error;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        actor = StaffActor.From((await AuthState).User);
+        roles = await Roles.ListAsync(CancellationToken.None);
+    }
+
+    private async Task InviteAsync()
+    {
+        busy = true;
+        var response = await Handler.HandleAsync(new InviteStaffRequest(email, displayName, [.. selected]), actor, CancellationToken.None);
+        busy = false;
+        if (response.IsSuccess)
+        {
+            Navigation.NavigateTo($"admin/staff/{response.Data}?invited=1");
+            return;
+        }
+
+        error = response.Message;
+    }
+}

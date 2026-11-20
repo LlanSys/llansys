@@ -1,0 +1,162 @@
+@page "/admin/staff/{Id}"
+@layout AdminLayout
+@rendermode InteractiveServer
+@attribute [Authorize(Policy = StaffPolicies.ViewStaff)]
+@using System.Globalization
+@using LlanSys.Web.Application.Features.Staff.Admin.GetStaff
+@using LlanSys.Web.Application.Features.Staff.Admin.ManageRoles
+@using LlanSys.Web.Application.Features.Staff.Common
+@using LlanSys.Web.Domain.Features.Staff
+@using LlanSys.Web.Infrastructure.Features.Identity
+@inject GetStaff Query
+@inject ManageRoles Roles
+@inject ChangeStaffAccess Access
+
+<PageTitle>@(staff?.DisplayName ?? "Staff") | LlanSys admin</PageTitle>
+
+<StaffErrorBoundary>
+    @if (notFound)
+    {
+        <h1>Staff account not found</h1>
+        <a href="admin/staff">Back to staff</a>
+    }
+    else if (staff is not null)
+    {
+        <div class="admin-head">
+            <div>
+                <a href="admin/staff" class="small">← Staff</a>
+                <h1>@staff.DisplayName <StaffStatusBadge Row="staff" /></h1>
+                <p class="muted">@staff.Email · two-factor @(staff.TwoFactorEnabled ? "on" : "not set up")</p>
+            </div>
+        </div>
+
+        @if (Invited == 1 && message is null)
+        {
+            <div class="alert alert-ok" role="status">Invitation sent. It's waiting in the email outbox and goes out within seconds.</div>
+        }
+
+        @if (message is not null)
+        {
+            <div class="alert @(ok ? "alert-ok" : "alert-error")" role="status">@message</div>
+        }
+
+        @if (!staff.IsActive)
+        {
+            <div class="admin-panel"><strong>Deactivated</strong> @staff.DeactivatedAt?.ToLocalTime().ToString("d MMM yyyy HH:mm", CultureInfo.InvariantCulture): @staff.DeactivationReason</div>
+        }
+
+        <div class="demo-cols">
+            <div class="admin-panel admin-form">
+                <h2>Roles</h2>
+                <RolePicker Roles="roles" Actor="actor" Selected="selected" Disabled="@(!canManage || !staff.IsActive)" />
+                @if (canManage && staff.IsActive)
+                {
+                    <button class="btn btn-primary btn-sm" @onclick="SaveRolesAsync">Save roles</button>
+                }
+            </div>
+
+            <div class="admin-panel admin-form">
+                <h2>Account</h2>
+                @if (!canManage)
+                {
+                    <p class="muted small">You can view this account but not change it.</p>
+                }
+                else if (staff.IsActive)
+                {
+                    @if (staff.InvitationPending)
+                    {
+                        <p><button class="btn btn-secondary btn-sm" @onclick="() => RunAsync(Access.ResendInvitationAsync(Id, actor, CancellationToken.None))">Resend invitation</button></p>
+                    }
+                    else
+                    {
+                        <p><button class="btn btn-secondary btn-sm" @onclick="() => RunAsync(Access.SendPasswordResetAsync(Id, actor, CancellationToken.None))">Email a password reset link</button></p>
+                        @if (staff.TwoFactorEnabled)
+                        {
+                            <p><button class="btn btn-secondary btn-sm" @onclick="() => RunAsync(Access.ResetTwoFactorAsync(Id, actor, CancellationToken.None))">Reset two-factor (lost phone)</button></p>
+                        }
+                    }
+
+                    @if (staff.Id != actor.UserId)
+                    {
+                        <label style="margin-top:12px">Reason for deactivating <input @bind="reason" maxlength="500" placeholder="e.g. Left the company" /></label>
+                        <button class="btn btn-secondary btn-sm" style="margin-top:6px" disabled="@string.IsNullOrWhiteSpace(reason)"
+                                @onclick="() => RunAsync(Access.DeactivateAsync(Id, reason!, actor, CancellationToken.None))">Deactivate account</button>
+                        <p class="muted small">Signs them out everywhere within 5 minutes and blocks sign-in. Their history is kept.</p>
+                    }
+                }
+                else
+                {
+                    <button class="btn btn-secondary btn-sm" @onclick="() => RunAsync(Access.ReactivateAsync(Id, actor, CancellationToken.None))">Reactivate account</button>
+                }
+            </div>
+        </div>
+
+        <div class="admin-panel">
+            <h2>History</h2>
+            <ul class="demo-list">
+                @foreach (var c in history)
+                {
+                    <li style="display:block"><strong>@c.Action</strong> <span class="muted small">· by @c.Actor · @c.At.ToLocalTime().ToString("d MMM yyyy HH:mm", CultureInfo.InvariantCulture)</span>
+                        @if (c.Detail is not null)
+                        {
+                            <div class="small">@c.Detail</div>
+                        }
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+</StaffErrorBoundary>
+
+@code {
+    [Parameter] public string Id { get; set; } = string.Empty;
+
+    [SupplyParameterFromQuery(Name = "invited")] private int? Invited { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private StaffRow? staff;
+    private IReadOnlyList<RoleView> roles = [];
+    private IReadOnlyList<StaffChangeRow> history = [];
+    private HashSet<string> selected = [];
+    private StaffActor actor = default!;
+    private bool canManage;
+    private bool notFound;
+    private string? reason;
+    private string? message;
+    private bool ok;
+
+    protected override async Task OnInitializedAsync()
+    {
+        actor = StaffActor.From((await AuthState).User);
+        canManage = actor.Has(StaffPermissions.StaffManage);
+        roles = await Roles.ListAsync(CancellationToken.None);
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        staff = await Query.FindAsync(Id, CancellationToken.None);
+        notFound = staff is null;
+        if (staff is not null)
+        {
+            selected = [.. staff.Roles];
+            history = await Query.HistoryAsync(staff.Email, 50, CancellationToken.None);
+        }
+    }
+
+    private Task SaveRolesAsync() => RunAsync(Access.SetRolesAsync(Id, [.. selected], actor, CancellationToken.None));
+
+    private async Task RunAsync(Task<LlanSys.Web.SharedKernel.Responses.AppResponse<bool>> operation)
+    {
+        var response = await operation;
+        ok = response.IsSuccess;
+        message = response.Message;
+        if (ok)
+        {
+            reason = null;
+        }
+
+        await ReloadAsync();
+    }
+}

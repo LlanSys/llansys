@@ -1,0 +1,65 @@
+@page "/account/accept-invitation"
+@inject AccountRecovery Recovery
+
+<SeoMetadata Title="Accept invitation | LlanSys" Description="Activate your LlanSys staff account." Robots="noindex, nofollow" />
+
+<section class="section">
+    <div class="container narrow" style="max-width:480px">
+        @if (done)
+        {
+            <div class="success-panel" role="status">
+                <h1>Your account is ready.</h1>
+                <p>Sign in with your email and new password. You'll then set up two-factor sign-in with an authenticator app.</p>
+                <a class="btn btn-primary" href="account/login" data-enhance-nav="false">Sign in</a>
+            </div>
+        }
+        else if (invitedName is null)
+        {
+            <h1>This link isn't valid</h1>
+            <p class="lead">It may have expired or already been used. Ask the administrator who invited you to send a new invitation.</p>
+        }
+        else
+        {
+            <h1>Welcome, @invitedName</h1>
+            <p class="lead">Choose a password for your LlanSys admin account.</p>
+            <EditForm Model="Input" FormName="accept-invitation" OnValidSubmit="AcceptAsync" class="form">
+                <DataAnnotationsValidator />
+                @if (error is not null)
+                {
+                    <p class="form-error" role="alert">@error</p>
+                }
+                <label>Password (at least 12 characters) <InputText type="password" @bind-Value="Input!.Password" autocomplete="new-password" /></label>
+                <ValidationMessage For="() => Input!.Password" />
+                <label>Type it again <InputText type="password" @bind-Value="Input!.ConfirmPassword" autocomplete="new-password" /></label>
+                <ValidationMessage For="() => Input!.ConfirmPassword" />
+                <button type="submit" class="btn btn-primary">Activate my account</button>
+            </EditForm>
+        }
+    </div>
+</section>
+
+@code {
+    [SupplyParameterFromQuery(Name = "user")] private string? UserId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "token")] private string? Token { get; set; }
+
+    // No initializer: Blazor sets form-bound properties itself and may assign null on posts.
+    [SupplyParameterFromForm] private SetPasswordInput? Input { get; set; }
+
+    private string? invitedName;
+    private string? error;
+    private bool done;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        invitedName = await Recovery.InvitedNameAsync(UserId, Token);
+    }
+
+    private async Task AcceptAsync()
+    {
+        var response = await Recovery.AcceptInvitationAsync(UserId, Token, Input!.Password, CancellationToken.None);
+        done = response.IsSuccess;
+        error = response.IsSuccess ? null : response.Message;
+    }
+}

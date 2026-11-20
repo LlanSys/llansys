@@ -41,6 +41,12 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next, IOptions<Sec
         {
             headers.CacheControl = "no-store";
             headers.Pragma = "no-cache";
+
+            // Invitation and reset links carry tokens in the URL: never send it anywhere as a referrer.
+            if (path.StartsWithSegments("/account", StringComparison.OrdinalIgnoreCase))
+            {
+                headers["Referrer-Policy"] = "no-referrer";
+            }
         }
     }
 

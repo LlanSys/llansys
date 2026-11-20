@@ -1,0 +1,38 @@
+@using LlanSys.Web.Application.Features.Staff.Admin.ManageRoles
+@using LlanSys.Web.Application.Features.Staff.Common
+
+@* Role checkboxes. Roles whose permissions the current staff member doesn't hold are shown but disabled
+   (the server enforces the same rule). *@
+<div class="role-picker">
+    @foreach (var role in Roles)
+    {
+        var allowed = Actor.CanDelegate(role.Permissions);
+        <label class="check @(allowed ? null : "muted")">
+            <input type="checkbox" checked="@Selected.Contains(role.Name)" disabled="@(!allowed || Disabled)"
+                   @onchange="e => Toggle(role.Name, e.Value is true)" />
+            <span><strong>@role.Name</strong> <span class="small muted">· @Describe(role)</span></span>
+        </label>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<RoleView> Roles { get; set; } = [];
+    [Parameter, EditorRequired] public StaffActor Actor { get; set; } = default!;
+    [Parameter, EditorRequired] public HashSet<string> Selected { get; set; } = [];
+    [Parameter] public bool Disabled { get; set; }
+
+    private void Toggle(string role, bool on)
+    {
+        if (on)
+        {
+            Selected.Add(role);
+        }
+        else
+        {
+            Selected.Remove(role);
+        }
+    }
+
+    private static string Describe(RoleView role) =>
+        role.IsLocked ? "everything" : string.Join(", ", role.Permissions);
+}

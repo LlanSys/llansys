@@ -1,6 +1,7 @@
 using LlanSys.Web.Domain.Features.Leads;
 using LlanSys.Web.Domain.Features.Notifications;
 using LlanSys.Web.Domain.Features.Products;
+using LlanSys.Web.Domain.Features.Staff;
 using LlanSys.Web.Domain.Features.Trials;
 using LlanSys.Web.Infrastructure.Features.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -16,6 +17,8 @@ public sealed class ApplicationDBContext(DbContextOptions<ApplicationDBContext> 
     public DbSet<Lead> Leads => Set<Lead>();
 
     public DbSet<OutboxEmail> OutboxEmails => Set<OutboxEmail>();
+
+    public DbSet<StaffChange> StaffChanges => Set<StaffChange>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
