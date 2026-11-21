@@ -739,6 +739,33 @@ namespace LlanSys.Web.Persistence.Migrations
                     b.ToTable("testimonials", (string)null);
                 });
 
+            modelBuilder.Entity("LlanSys.Web.Domain.Features.Seo.PageRedirect", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FromPath")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("ToPath")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FromPath")
+                        .IsUnique();
+
+                    b.ToTable("page_redirects", (string)null);
+                });
+
             modelBuilder.Entity("LlanSys.Web.Domain.Features.Staff.StaffChange", b =>
                 {
                     b.Property<Guid>("Id")

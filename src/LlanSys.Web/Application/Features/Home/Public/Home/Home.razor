@@ -1,10 +1,13 @@
 @page "/"
 @using LlanSys.Web.Application.Features.Products.Public.GetProducts
+@using LlanSys.Web.Application.Features.Seo.Common
 @inject GetProducts Query
+@inject GetCompany Company
+@inject IConfiguration Configuration
 
 <SeoMetadata Title="LlanSys — Software for schools, Saccos, businesses and health facilities in Kenya"
              Description="LlanSys builds practical software for Kenyan organisations: exam marking, payments, POS, Sacco, insurance, hospital and pharmacy systems."
-             CanonicalPath="/" />
+             CanonicalPath="/" StructuredData="schema" />
 
 <section class="hero">
     <div class="container hero-grid">
@@ -55,5 +58,12 @@
 @code {
     private IReadOnlyList<ProductCard> products = [];
 
-    protected override async Task OnInitializedAsync() => products = await Query.HandleAsync(CancellationToken.None);
+    private IReadOnlyList<object> schema = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        products = await Query.HandleAsync(CancellationToken.None);
+        var origin = SchemaOrg.Origin(Configuration);
+        schema = [SchemaOrg.Organization(origin, await Company.DetailsAsync(CancellationToken.None)), SchemaOrg.WebSite(origin)];
+    }
 }

@@ -3,6 +3,9 @@ using LlanSys.Web.Infrastructure.Features.Captcha;
 using LlanSys.Web.Infrastructure.Features.Email;
 using LlanSys.Web.Infrastructure.Features.Identity;
 using LlanSys.Web.Infrastructure.Features.Media;
+using LlanSys.Web.Infrastructure.Features.Seo;
+using LlanSys.Web.Application.Features.Seo.Common;
+using LlanSys.Web.Application.Features.Seo.Public.SiteMap;
 using LlanSys.Web.Persistence;
 using LlanSys.Web.SharedKernel.Components.Hosting;
 using LlanSys.Web.SharedKernel.Security;
@@ -42,6 +45,7 @@ builder.Services.AddSingleton<FormGuard>();
 builder.Services.AddEmail(builder.Configuration, builder.Environment);
 builder.Services.AddCaptcha(builder.Configuration, builder.Environment);
 builder.Services.AddMedia(builder.Configuration);
+builder.Services.AddSeo();
 
 if (builder.Environment.IsProduction() && string.IsNullOrWhiteSpace(builder.Configuration["Platform:IpHashPepper"]))
 {
@@ -60,6 +64,7 @@ await app.SeedProductCatalogueAsync();
 // First, so error pages and status-code pages also carry the reference ID and security headers.
 app.UseMiddleware<RequestReferenceMiddleware>();
 app.UseMiddleware<SecurityHeadersMiddleware>();
+app.UseMiddleware<RedirectMiddleware>();
 
 if (!app.Environment.IsDevelopment())
 {
@@ -82,6 +87,8 @@ app.MapHealthChecks("/health/ready", new() { Predicate = r => r.Tags.Contains("r
 app.MapAccountEndpoints();
 app.MapCspReportEndpoint();
 app.MapMediaEndpoint();
+app.MapSeoEndpoints();
+app.MapShareImageEndpoints();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

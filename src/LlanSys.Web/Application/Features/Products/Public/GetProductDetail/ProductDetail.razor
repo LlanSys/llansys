@@ -1,13 +1,16 @@
 @page "/products/{Slug}"
 @using System.Globalization
 @using LlanSys.Web.Domain.Features.Products
+@using LlanSys.Web.Application.Features.Seo.Common
 @inject GetProductDetail Query
+@inject IConfiguration Configuration
 @inject NavigationManager Navigation
 
 @if (product is not null)
 {
     <SeoMetadata Title="@(product.SeoTitle ?? $"{product.Name} — {product.Tagline} | LlanSys")"
-                 Description="@(product.SeoDescription ?? product.Summary)" />
+                 Description="@(product.SeoDescription ?? product.Summary)"
+                 ImagePath="@($"/og/product/{product.Slug}.png")" StructuredData="schema" />
 
     <div style="--accent:@product.AccentColor">
         <section class="page-hero product-hero">
@@ -184,10 +187,21 @@
     [Parameter] public string Slug { get; set; } = string.Empty;
 
     private ProductDetailView? product;
+    private IReadOnlyList<object> schema = [];
 
     protected override async Task OnInitializedAsync()
     {
         product = await Query.HandleAsync(Slug, CancellationToken.None);
+        if (product is not null)
+        {
+            var origin = SchemaOrg.Origin(Configuration);
+            schema = new object?[]
+            {
+                SchemaOrg.SoftwareApplication(origin, product),
+                SchemaOrg.FaqPage(product.Faqs),
+                SchemaOrg.Breadcrumbs(origin, ("Home", "/"), ("Products", "/products"), (product.Name, $"/products/{product.Slug}"))
+            }.OfType<object>().ToList();
+        }
 
         if (product is null)
         {

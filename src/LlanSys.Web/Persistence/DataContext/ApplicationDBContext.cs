@@ -5,6 +5,7 @@ using LlanSys.Web.Domain.Features.Media;
 using LlanSys.Web.Domain.Features.Notifications;
 using LlanSys.Web.Domain.Features.Products;
 using LlanSys.Web.Domain.Features.Proof;
+using LlanSys.Web.Domain.Features.Seo;
 using LlanSys.Web.Domain.Features.Staff;
 using LlanSys.Web.Domain.Features.Trials;
 using LlanSys.Web.Infrastructure.Features.Identity;
@@ -37,6 +38,8 @@ public sealed class ApplicationDBContext(DbContextOptions<ApplicationDBContext> 
     public DbSet<Testimonial> Testimonials => Set<Testimonial>();
 
     public DbSet<CaseStudy> CaseStudies => Set<CaseStudy>();
+
+    public DbSet<PageRedirect> PageRedirects => Set<PageRedirect>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

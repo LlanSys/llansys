@@ -96,6 +96,19 @@ values, team), **Testimonials**, **Case studies** and **Legal pages**; product s
   published the page says it is being finalised and isn't indexed.
 - **Testimonials and case studies** can't be published until the customer's written consent is recorded.
 
+### Search engines and sharing
+
+- `/robots.txt` blocks staff, sign-in and form-only pages and points to `/sitemap.xml`.
+- `/sitemap.xml` is generated from what is published (products, case studies, legal pages with a published version),
+  with `lastmod` dates; drafts never appear.
+- Every page has a canonical URL, Open Graph/Twitter tags and a 1200×630 share image: `/og/site.png`, and one per
+  product and case study (`/og/product/{slug}.png`, `/og/case-study/{slug}.png`), drawn with the bundled Open Sans
+  font so they look the same in Docker. Share images only exist for published pages; no text comes from the URL.
+- schema.org data: Organization (from Admin → Company) and WebSite on the home page; SoftwareApplication, FAQPage and
+  breadcrumbs on product pages (prices only when shown as final); Article on case studies.
+- Changing a published case study's address keeps the old one working with a permanent (301) redirect, without chains.
+- The site's public address comes from `PublicSite:PublicOrigin` (used in canonical links, the sitemap and share images).
+
 ### Admin sign-in
 
 In Docker the first admin comes from `ops/docker/llansys.env` (git-ignored). With `dotnet run` it comes from user-secrets (never commit these):
@@ -135,6 +148,7 @@ Done: two-factor sign-in (authenticator app + recovery codes) required for all s
 Done: lead forms (contact, demo, support, partners, newsletter, privacy request), admin inbox, email outbox with switchable providers, Turnstile, rate limits.
 Done: staff management (invitations, permission-based roles, deactivation, 2FA reset, password reset, change history).
 Done: company/About/team, legal pages with versions, testimonials and case studies with consent, product screenshots, pricing display, rich text, per-item uploads.
-Next: SEO (sitemap, robots, share images), production deployment, blog/industries/preview.
+Done: SEO (robots, sitemap, canonical/OG tags, generated share images, schema.org data, 301 redirects).
+Next: production deployment, blog/industries/preview.
 Done: local Docker compose group cg-llansys with automatic, skip-if-current migrations on pull.
 Done: security headers + CSP, error page with reference ID, unit/architecture/integration tests, CI with warnings as errors.

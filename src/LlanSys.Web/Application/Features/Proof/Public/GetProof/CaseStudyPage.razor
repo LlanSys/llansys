@@ -1,10 +1,13 @@
 @page "/case-studies/{Slug}"
+@using LlanSys.Web.Application.Features.Seo.Common
 @inject GetProof Query
+@inject IConfiguration Configuration
 @inject NavigationManager Navigation
 
 @if (study is not null)
 {
-    <SeoMetadata Title="@($"{study.Title} | LlanSys case study")" Description="@study.Summary" />
+    <SeoMetadata Title="@($"{study.Title} | LlanSys case study")" Description="@study.Summary" OgType="article"
+                 ImagePath="@($"/og/case-study/{study.Slug}.png")" StructuredData="schema" />
 
     <section class="page-hero">
         <div class="container narrow">
@@ -61,10 +64,16 @@
     [Parameter] public string Slug { get; set; } = string.Empty;
 
     private LlanSys.Web.Domain.Features.Proof.CaseStudy? study;
+    private IReadOnlyList<object> schema = [];
 
     protected override async Task OnInitializedAsync()
     {
         study = await Query.CaseStudyAsync(Slug, CancellationToken.None);
+        if (study is not null)
+        {
+            var origin = SchemaOrg.Origin(Configuration);
+            schema = [SchemaOrg.Article(origin, study), SchemaOrg.Breadcrumbs(origin, ("Home", "/"), ("Case studies", "/case-studies"), (study.Title, $"/case-studies/{study.Slug}"))];
+        }
         if (study is null)
         {
             Navigation.NotFound();

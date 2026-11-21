@@ -1,8 +1,11 @@
 @page "/products"
+@using LlanSys.Web.Application.Features.Seo.Common
 @inject GetProducts Query
+@inject IConfiguration Configuration
 
 <SeoMetadata Title="Products | LlanSys"
-             Description="LlanSys software for education, payments, retail, Saccos, insurance, healthcare and pharmacies." />
+             Description="LlanSys software for education, payments, retail, Saccos, insurance, healthcare and pharmacies."
+             StructuredData="@([SchemaOrg.Breadcrumbs(SchemaOrg.Origin(Configuration), ("Home", "/"), ("Products", "/products"))])" />
 
 <section class="page-hero">
     <div class="container">

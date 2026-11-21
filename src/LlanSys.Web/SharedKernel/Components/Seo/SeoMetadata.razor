@@ -10,13 +10,21 @@
         <meta name="robots" content="@Robots" />
     }
     <link rel="canonical" href="@CanonicalUrl" />
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content="@OgType" />
     <meta property="og:site_name" content="LlanSys" />
+    <meta property="og:locale" content="en_KE" />
     <meta property="og:title" content="@Title" />
     <meta property="og:description" content="@Description" />
     <meta property="og:url" content="@CanonicalUrl" />
+    <meta property="og:image" content="@ImageUrl" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="@Title" />
     <meta name="twitter:card" content="summary_large_image" />
-    <script type="application/ld+json">@((MarkupString)StructuredData)</script>
+    <meta name="twitter:title" content="@Title" />
+    <meta name="twitter:description" content="@Description" />
+    <meta name="twitter:image" content="@ImageUrl" />
+    <script type="application/ld+json">@((MarkupString)StructuredDataJson)</script>
 </HeadContent>
 
 @code {
@@ -25,17 +33,30 @@
     [Parameter] public string? CanonicalPath { get; set; }
     [Parameter] public string? Robots { get; set; }
 
-    private Uri Origin => new(Configuration["PublicSite:PublicOrigin"] ?? Navigation.BaseUri);
+    /// <summary>Path of the 1200×630 share image; defaults to the site image.</summary>
+    [Parameter] public string ImagePath { get; set; } = "/og/site.png";
 
-    private string CanonicalUrl => new Uri(Origin, CanonicalPath ?? new Uri(Navigation.Uri).AbsolutePath).AbsoluteUri;
+    [Parameter] public string OgType { get; set; } = "website";
+
+    /// <summary>schema.org objects for this page. Defaults to a plain WebPage.</summary>
+    [Parameter] public IReadOnlyList<object>? StructuredData { get; set; }
+
+    private Uri Origin => new((Configuration["PublicSite:PublicOrigin"] ?? Navigation.BaseUri).TrimEnd('/') + "/");
+
+    private string CanonicalUrl => new Uri(Origin, (CanonicalPath ?? new Uri(Navigation.Uri).AbsolutePath).TrimStart('/')).AbsoluteUri;
+
+    private string ImageUrl => new Uri(Origin, ImagePath.TrimStart('/')).AbsoluteUri;
 
     // System.Text.Json escapes '<' and '>' by default, so this cannot break out of the script element.
-    private string StructuredData => JsonSerializer.Serialize(new Dictionary<string, string>
-    {
-        ["@context"] = "https://schema.org",
-        ["@type"] = CanonicalPath == "/" ? "Organization" : "WebPage",
-        ["name"] = CanonicalPath == "/" ? "LlanSys" : Title,
-        ["url"] = CanonicalUrl,
-        ["description"] = Description
-    });
+    private string StructuredDataJson => JsonSerializer.Serialize(
+        StructuredData is { Count: > 0 } items
+            ? new Dictionary<string, object?> { ["@context"] = "https://schema.org", ["@graph"] = items }
+            : new Dictionary<string, object?>
+            {
+                ["@context"] = "https://schema.org",
+                ["@type"] = "WebPage",
+                ["name"] = Title,
+                ["url"] = CanonicalUrl,
+                ["description"] = Description
+            });
 }

@@ -1,4 +1,5 @@
 using LlanSys.Web.Application.Features.Media.Common;
+using LlanSys.Web.Application.Features.Seo.Common;
 using LlanSys.Web.Domain.Features.Products;
 using LlanSys.Web.Domain.Features.Proof;
 using LlanSys.Web.Persistence.DataContext;
@@ -166,7 +167,7 @@ public sealed class CaseStudyModel
 }
 
 /// <summary>Testimonials and case studies. Nothing can be published until the customer's consent is recorded.</summary>
-public sealed class EditProof(IDbContextFactory<ApplicationDBContext> contextFactory, TimeProvider clock)
+public sealed class EditProof(IDbContextFactory<ApplicationDBContext> contextFactory, TimeProvider clock, Redirects redirects)
 {
     private const string NoConsent = "Record the customer's written consent before publishing.";
 
@@ -329,7 +330,16 @@ public sealed class EditProof(IDbContextFactory<ApplicationDBContext> contextFac
         }
 
         var now = clock.GetUtcNow();
-        item.Slug = model.Slug.Trim();
+
+        // A case study that has been public keeps its old address working (301 to the new one).
+        var newSlug = model.Slug.Trim();
+        var moved = item.PublishedAt is not null && item.Slug.Length > 0 && item.Slug != newSlug;
+        if (moved)
+        {
+            await Redirects.RecordMoveAsync(db, $"/case-studies/{item.Slug}", $"/case-studies/{newSlug}", now, cancellationToken);
+        }
+
+        item.Slug = newSlug;
         item.Title = model.Title.Trim();
         item.Organisation = model.Organisation.Trim();
         item.ProductSlug = Clean(model.ProductSlug, 80);
@@ -351,6 +361,11 @@ public sealed class EditProof(IDbContextFactory<ApplicationDBContext> contextFac
         }
 
         var saved = await SaveAsync(db, cancellationToken);
+        if (saved.IsSuccess && moved)
+        {
+            redirects.Invalidate();
+        }
+
         return saved.IsSuccess ? AppResponses.Success(item.Id, "Saved.") : AppResponses.Failure<Guid>(saved.Error!);
     }
 
