@@ -9,12 +9,13 @@ using LlanSys.Web.Domain.Features.Seo;
 using LlanSys.Web.Domain.Features.Staff;
 using LlanSys.Web.Domain.Features.Trials;
 using LlanSys.Web.Infrastructure.Features.Identity;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace LlanSys.Web.Persistence.DataContext;
 
-public sealed class ApplicationDBContext(DbContextOptions<ApplicationDBContext> options) : IdentityDbContext<ApplicationUser>(options)
+public sealed class ApplicationDBContext(DbContextOptions<ApplicationDBContext> options) : IdentityDbContext<ApplicationUser>(options), IDataProtectionKeyContext
 {
     public DbSet<Product> Products => Set<Product>();
     public DbSet<TrialRequest> TrialRequests => Set<TrialRequest>();
@@ -40,6 +41,9 @@ public sealed class ApplicationDBContext(DbContextOptions<ApplicationDBContext> 
     public DbSet<CaseStudy> CaseStudies => Set<CaseStudy>();
 
     public DbSet<PageRedirect> PageRedirects => Set<PageRedirect>();
+
+    /// <summary>ASP.NET Core data protection keys (cookies, antiforgery, form tokens) when DataProtection:Store is Database.</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

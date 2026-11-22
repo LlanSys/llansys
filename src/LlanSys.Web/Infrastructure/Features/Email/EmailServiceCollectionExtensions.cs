@@ -26,10 +26,14 @@ public static class EmailServiceCollectionExtensions
             .Validate(s => s.Provider != EmailProviders.Resend || !string.IsNullOrWhiteSpace(s.Resend.ApiKey), "Email:Resend:ApiKey is required.")
             .Validate(s => s.Provider != EmailProviders.SendGrid || !string.IsNullOrWhiteSpace(s.SendGrid.ApiKey), "Email:SendGrid:ApiKey is required.")
             .Validate(s => s.Provider != EmailProviders.Brevo || !string.IsNullOrWhiteSpace(s.Brevo.ApiKey), "Email:Brevo:ApiKey is required.")
+            .Validate(
+                s => s.Provider != EmailProviders.AzureCommunication || s.AzureCommunication.ConnectionString.Contains("endpoint=", StringComparison.OrdinalIgnoreCase),
+                "Email:AzureCommunication:ConnectionString is required (endpoint=https://…;accesskey=…).")
             .ValidateOnStart();
 
         services.AddSingleton<NoOpEmailSender>();
         services.AddSingleton<SmtpEmailSender>();
+        services.AddSingleton<AzureCommunicationEmailSender>();
         services.AddHttpClient<ResendEmailSender>(c => c.Timeout = TimeSpan.FromSeconds(30));
         services.AddHttpClient<SendGridEmailSender>(c => c.Timeout = TimeSpan.FromSeconds(30));
         services.AddHttpClient<BrevoEmailSender>(c => c.Timeout = TimeSpan.FromSeconds(30));
@@ -40,6 +44,7 @@ public static class EmailServiceCollectionExtensions
             EmailProviders.Resend => sp.GetRequiredService<ResendEmailSender>(),
             EmailProviders.SendGrid => sp.GetRequiredService<SendGridEmailSender>(),
             EmailProviders.Brevo => sp.GetRequiredService<BrevoEmailSender>(),
+            EmailProviders.AzureCommunication => sp.GetRequiredService<AzureCommunicationEmailSender>(),
             _ => sp.GetRequiredService<NoOpEmailSender>()
         });
 

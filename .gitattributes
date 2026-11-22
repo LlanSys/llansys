@@ -4,3 +4,7 @@
 
 # Shell scripts must keep LF line endings to run inside Git for Windows and Linux.
 .githooks/* text eol=lf
+
+# Files that run on Linux servers must keep LF line endings.
+*.sh text eol=lf
+Caddyfile text eol=lf

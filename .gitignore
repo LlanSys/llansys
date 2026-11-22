@@ -540,3 +540,6 @@ obj/x86/
 
 # Local Docker secrets
 ops/docker/llansys.env
+
+# Real Azure parameter files contain secrets
+ops/deploy/azure/*.parameters.json

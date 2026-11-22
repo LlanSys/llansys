@@ -1,0 +1,31 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "prefix": { "value": "llansys" },
+    "environmentName": { "value": "production" },
+    "webImage": { "value": "ghcr.io/llansys/llansys-web:sha-REPLACE" },
+    "migrateImage": { "value": "ghcr.io/llansys/llansys-migrate:sha-REPLACE" },
+    "publicOrigin": { "value": "https://llansys.com" },
+    "postgresAdminPassword": { "value": "REPLACE-with-a-long-random-password" },
+    "registryUsername": { "value": "" },
+    "registryPassword": { "value": "" },
+    "deployEmail": { "value": true },
+    "appSettings": {
+      "value": {
+        "Email__StaffNotificationAddress": "team@llansys.com",
+        "Captcha__Provider": "Turnstile",
+        "Captcha__SiteKey": "REPLACE",
+        "Seed__ProductCatalogue": "true"
+      }
+    },
+    "appSecrets": {
+      "value": {
+        "Captcha__SecretKey": "REPLACE",
+        "Platform__IpHashPepper": "REPLACE-with-openssl-rand-hex-32",
+        "BootstrapAdmin__Email": "you@llansys.com",
+        "BootstrapAdmin__Password": "REPLACE"
+      }
+    }
+  }
+}

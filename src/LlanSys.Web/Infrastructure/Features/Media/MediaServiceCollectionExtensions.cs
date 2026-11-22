@@ -12,19 +12,30 @@ public static class MediaServiceCollectionExtensions
     {
         services.AddOptions<MediaSettings>()
             .Bind(configuration.GetSection(MediaSettings.SectionName))
-            .Validate(s => s.Provider is "Local" or "S3", "Media:Provider must be Local or S3.")
+            .Validate(s => s.Provider is "Local" or "S3" or "HetznerObjectStorage" or "AzureBlob", "Media:Provider must be Local, S3, HetznerObjectStorage or AzureBlob.")
             .Validate(
                 s => s.Provider != "S3" || (!string.IsNullOrWhiteSpace(s.S3.Bucket) && !string.IsNullOrWhiteSpace(s.S3.AccessKey) && !string.IsNullOrWhiteSpace(s.S3.SecretKey)),
                 "Media:S3:Bucket, AccessKey and SecretKey are required for the S3 provider.")
+            .Validate(
+                s => s.Provider != "HetznerObjectStorage" || (s.Hetzner.Location is "fsn1" or "nbg1" or "hel1" && !string.IsNullOrWhiteSpace(s.Hetzner.Bucket) && !string.IsNullOrWhiteSpace(s.Hetzner.AccessKey) && !string.IsNullOrWhiteSpace(s.Hetzner.SecretKey)),
+                "Media:Hetzner:Location (fsn1, nbg1 or hel1), Bucket, AccessKey and SecretKey are required for HetznerObjectStorage.")
+            .Validate(
+                s => s.Provider != "AzureBlob" || !string.IsNullOrWhiteSpace(s.AzureBlob.ConnectionString) || Uri.IsWellFormedUriString(s.AzureBlob.AccountUrl, UriKind.Absolute),
+                "Media:AzureBlob:ConnectionString or Media:AzureBlob:AccountUrl is required for AzureBlob.")
             .ValidateOnStart();
 
-        if (configuration[$"{MediaSettings.SectionName}:Provider"] == "S3")
+        switch (configuration[$"{MediaSettings.SectionName}:Provider"])
         {
-            services.AddSingleton<IMediaStorage, S3MediaStorage>();
-        }
-        else
-        {
-            services.AddSingleton<IMediaStorage, LocalMediaStorage>();
+            case "S3":
+            case "HetznerObjectStorage":
+                services.AddSingleton<IMediaStorage, S3MediaStorage>();
+                break;
+            case "AzureBlob":
+                services.AddSingleton<IMediaStorage, AzureBlobMediaStorage>();
+                break;
+            default:
+                services.AddSingleton<IMediaStorage, LocalMediaStorage>();
+                break;
         }
 
         services.AddSingleton<IImageProcessor, SkiaImageProcessor>();

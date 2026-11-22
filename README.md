@@ -149,6 +149,7 @@ Done: lead forms (contact, demo, support, partners, newsletter, privacy request)
 Done: staff management (invitations, permission-based roles, deactivation, 2FA reset, password reset, change history).
 Done: company/About/team, legal pages with versions, testimonials and case studies with consent, product screenshots, pricing display, rich text, per-item uploads.
 Done: SEO (robots, sitemap, canonical/OG tags, generated share images, schema.org data, 301 redirects).
-Next: production deployment, blog/industries/preview.
+Done: deployment kits: Hetzner/DigitalOcean VPS (Compose + Caddy, rollback, encrypted backups) and Azure Container Apps (Bicep); switchable email (Resend, ACS, …) and media (local, Hetzner, Azure Blob, S3). See [ops/deploy/README.md](ops/deploy/README.md).
+Next: blog/industries/preview, real trial provisioning.
 Done: local Docker compose group cg-llansys with automatic, skip-if-current migrations on pull.
 Done: security headers + CSP, error page with reference ID, unit/architecture/integration tests, CI with warnings as errors.

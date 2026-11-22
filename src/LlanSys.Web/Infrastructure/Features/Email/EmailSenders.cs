@@ -145,6 +145,32 @@ public sealed class BrevoEmailSender(HttpClient http, IOptions<EmailSettings> op
     }
 }
 
+/// <summary>Azure Communication Services Email. Waits for ACS to accept or reject, so failures reach the outbox retries.</summary>
+public sealed class AzureCommunicationEmailSender(IOptions<EmailSettings> options) : IEmailSender
+{
+    private readonly Lazy<Azure.Communication.Email.EmailClient> client = new(() => new Azure.Communication.Email.EmailClient(options.Value.AzureCommunication.ConnectionString));
+
+    public string ProviderName => EmailProviders.AzureCommunication;
+
+    public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
+    {
+        var settings = options.Value;
+        var content = new Azure.Communication.Email.EmailContent(message.Subject) { Html = message.HtmlBody, PlainText = message.TextBody };
+        var recipients = new Azure.Communication.Email.EmailRecipients([new Azure.Communication.Email.EmailAddress(message.ToAddress, message.ToName)]);
+        var email = new Azure.Communication.Email.EmailMessage(settings.FromAddress, recipients, content);
+        if (!string.IsNullOrWhiteSpace(message.ReplyTo))
+        {
+            email.ReplyTo.Add(new Azure.Communication.Email.EmailAddress(message.ReplyTo));
+        }
+
+        var operation = await client.Value.SendAsync(Azure.WaitUntil.Completed, email, cancellationToken);
+        if (operation.Value.Status != Azure.Communication.Email.EmailSendStatus.Succeeded)
+        {
+            throw new InvalidOperationException($"Azure Communication Services did not send the email (status {operation.Value.Status}).");
+        }
+    }
+}
+
 internal static class HttpEmail
 {
     public static async Task SendAsync(HttpClient http, HttpRequestMessage request, CancellationToken cancellationToken)

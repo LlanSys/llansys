@@ -34,15 +34,25 @@ Estimated cost: roughly €7–12 per month including staging (verify current He
 
 ## Switchable targets
 
-The deploy workflow takes a `target` input (falling back to a repository variable, with an on/off switch), following
-the BaseTemplate pattern. All targets deploy the same pre-built images and run migrations as a separate step.
+*Updated 2026-11-22.* The deploy workflow takes a `target` input (falling back to the `DEPLOY_TARGET` repository
+variable; `DEPLOY_ENABLED=false` pauses deploys). All targets deploy the same pre-built images and run migrations as a
+separate step.
 
-1. `docker-vps`: Hetzner first; also any Docker host (DigitalOcean droplet, HostAfrica VPS).
-2. `render`: Render web service with managed or external Postgres.
-3. `azure`: Azure Container Apps (later), then AWS if needed.
+1. `vps`: Hetzner Cloud first (paid via PayPal); also a DigitalOcean droplet or any Ubuntu Docker host. Compose + Caddy.
+2. `azure-aca`: **Azure Container Apps**, not App Service (App Service costs more for the same workload). Bicep in
+   `ops/deploy/azure`, GitHub OIDC sign-in, migrations as a Container Apps job.
 
-Application providers (database, email, CAPTCHA, media storage) are chosen by configuration
-(`Section__Key` environment variables), so changing hosts never requires code changes.
+Application providers are chosen by configuration (`Section__Key` environment variables) independently of the target,
+so any combination works (e.g. Hetzner VPS + ACS email + Hetzner Object Storage):
+
+| Concern | Options |
+| --- | --- |
+| Email | Resend, Azure Communication Services, SMTP, SendGrid, Brevo |
+| Media storage | Local volume, Hetzner Object Storage, Azure Blob (key or managed identity), any S3-compatible |
+| Backups (VPS) | Hetzner Storage Box, any S3 (Hetzner, B2, R2), Azure Storage, via rclone; age-encrypted |
+| DNS | Namecheap (registrar) directly, or Cloudflare nameservers in front |
+
+Setup steps: [ops/deploy/README.md](../../ops/deploy/README.md).
 
 ## Alternatives considered
 

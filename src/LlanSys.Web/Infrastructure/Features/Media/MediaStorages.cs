@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 
 namespace LlanSys.Web.Infrastructure.Features.Media;
 
-/// <summary>Configuration section <c>Media</c>. <see cref="Provider"/> = Local | S3.</summary>
+/// <summary>Configuration section <c>Media</c>. <see cref="Provider"/> = Local | S3 | HetznerObjectStorage | AzureBlob.</summary>
 public sealed class MediaSettings
 {
     public const string SectionName = "Media";
@@ -17,6 +17,57 @@ public sealed class MediaSettings
     public string LocalPath { get; set; } = "App_Data/media";
 
     public S3Settings S3 { get; set; } = new();
+
+    public HetznerSettings Hetzner { get; set; } = new();
+
+    public AzureBlobSettings AzureBlob { get; set; } = new();
+
+    /// <summary>Hetzner Object Storage (S3-compatible). Only the location, bucket and keys are needed.</summary>
+    public sealed class HetznerSettings
+    {
+        /// <summary>fsn1 (Falkenstein), nbg1 (Nuremberg) or hel1 (Helsinki).</summary>
+        public string Location { get; set; } = "fsn1";
+
+        public string Bucket { get; set; } = string.Empty;
+
+        public string AccessKey { get; set; } = string.Empty;
+
+        public string SecretKey { get; set; } = string.Empty;
+
+        public string Prefix { get; set; } = string.Empty;
+
+        public S3Settings ToS3()
+        {
+            return new()
+            {
+                Bucket = Bucket,
+                ServiceUrl = $"https://{Location}.your-objectstorage.com",
+                Region = Location,
+                AccessKey = AccessKey,
+                SecretKey = SecretKey,
+                Prefix = Prefix
+            };
+        }
+    }
+
+    public sealed class AzureBlobSettings
+    {
+        /// <summary>Storage account connection string (or use AccountUrl with a managed identity).</summary>
+        public string? ConnectionString
+        {
+            get; set;
+        }
+
+        /// <summary>e.g. https://llansysmedia.blob.core.windows.net, used with the app's managed identity when no connection string is set.</summary>
+        public string? AccountUrl
+        {
+            get; set;
+        }
+
+        public string Container { get; set; } = "media";
+
+        public string Prefix { get; set; } = string.Empty;
+    }
 
     /// <summary>Works with AWS S3 and S3-compatible stores: Hetzner Object Storage, Cloudflare R2, Backblaze B2, MinIO.</summary>
     public sealed class S3Settings
@@ -92,9 +143,15 @@ public sealed class LocalMediaStorage : IMediaStorage
 
 public sealed class S3MediaStorage(IOptions<MediaSettings> options) : IMediaStorage, IDisposable
 {
-    private readonly AmazonS3Client client = CreateClient(options.Value.S3);
+    private readonly AmazonS3Client client = CreateClient(Resolve(options.Value));
 
-    private MediaSettings.S3Settings Settings => options.Value.S3;
+    private MediaSettings.S3Settings Settings => Resolve(options.Value);
+
+    /// <summary>The Hetzner preset is plain S3 with a known endpoint.</summary>
+    internal static MediaSettings.S3Settings Resolve(MediaSettings settings)
+    {
+        return settings.Provider == "HetznerObjectStorage" ? settings.Hetzner.ToS3() : settings.S3;
+    }
 
     public async Task SaveAsync(string key, Stream content, string contentType, CancellationToken cancellationToken)
     {
@@ -141,5 +198,45 @@ public sealed class S3MediaStorage(IOptions<MediaSettings> options) : IMediaStor
         }
 
         return new AmazonS3Client(new BasicAWSCredentials(s3.AccessKey, s3.SecretKey), config);
+    }
+}
+
+public sealed class AzureBlobMediaStorage(IOptions<MediaSettings> options) : IMediaStorage
+{
+    private readonly Lazy<Azure.Storage.Blobs.BlobContainerClient> container = new(() => CreateContainer(options.Value.AzureBlob));
+
+    private string Prefix => options.Value.AzureBlob.Prefix;
+
+    public async Task SaveAsync(string key, Stream content, string contentType, CancellationToken cancellationToken)
+    {
+        var blob = container.Value.GetBlobClient(Prefix + key);
+        await blob.UploadAsync(
+            content,
+            new Azure.Storage.Blobs.Models.BlobUploadOptions { HttpHeaders = new Azure.Storage.Blobs.Models.BlobHttpHeaders { ContentType = contentType } },
+            cancellationToken);
+    }
+
+    public async Task<Stream?> OpenAsync(string key, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await container.Value.GetBlobClient(Prefix + key).OpenReadAsync(cancellationToken: cancellationToken);
+        }
+        catch (Azure.RequestFailedException ex) when (ex.Status == 404)
+        {
+            return null;
+        }
+    }
+
+    public Task DeleteAsync(string key, CancellationToken cancellationToken)
+    {
+        return container.Value.GetBlobClient(Prefix + key).DeleteIfExistsAsync(cancellationToken: cancellationToken);
+    }
+
+    private static Azure.Storage.Blobs.BlobContainerClient CreateContainer(MediaSettings.AzureBlobSettings settings)
+    {
+        return string.IsNullOrWhiteSpace(settings.ConnectionString)
+            ? new Azure.Storage.Blobs.BlobContainerClient(new Uri($"{settings.AccountUrl!.TrimEnd('/')}/{settings.Container}"), new Azure.Identity.DefaultAzureCredential())
+            : new Azure.Storage.Blobs.BlobContainerClient(settings.ConnectionString, settings.Container);
     }
 }

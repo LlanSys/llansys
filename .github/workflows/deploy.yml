@@ -1,0 +1,175 @@
+name: Deploy
+
+# Deploys an already-published image tag to one environment on the chosen target.
+#   target   vps       Hetzner Cloud, DigitalOcean droplet or any Linux server prepared with server-setup.sh
+#            azure-aca Azure Container Apps (infrastructure from ops/deploy/azure/main.bicep)
+# The default target comes from the repository variable DEPLOY_TARGET; DEPLOY_ENABLED=false pauses all deploys.
+# Settings and secrets live in GitHub Environments named "production" and "staging" (see ops/deploy/README.md).
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment
+        type: choice
+        options: [staging, production]
+        default: staging
+      target:
+        description: Target (leave on "default" to use the DEPLOY_TARGET variable)
+        type: choice
+        options: [default, vps, azure-aca]
+        default: default
+      image_tag:
+        description: Image tag (e.g. sha-1a2b3c4); empty = latest published commit on main
+        type: string
+        required: false
+
+permissions:
+  contents: read
+  id-token: write # Azure sign-in with OIDC (no stored Azure keys)
+
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      target: ${{ steps.plan.outputs.target }}
+      tag: ${{ steps.plan.outputs.tag }}
+      repo: ${{ steps.plan.outputs.repo }}
+    steps:
+      - id: plan
+        shell: bash
+        run: |
+          if [[ "${{ vars.DEPLOY_ENABLED }}" == "false" ]]; then
+            echo "::error::Deploys are paused (repository variable DEPLOY_ENABLED=false)."; exit 1
+          fi
+          target="${{ inputs.target }}"
+          [[ "$target" == "default" ]] && target="${{ vars.DEPLOY_TARGET || 'vps' }}"
+          tag="${{ inputs.image_tag }}"
+          # Default: the commit this workflow was started from (normally the head of main, already published).
+          [[ -z "$tag" ]] && tag="sha-${GITHUB_SHA::7}"
+          {
+            echo "target=$target"
+            echo "tag=$tag"
+            echo "repo=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/llansys"
+          } >> "$GITHUB_OUTPUT"
+          echo "### Deploying \`$tag\` to **${{ inputs.environment }}** on **$target**" >> "$GITHUB_STEP_SUMMARY"
+
+  vps:
+    needs: plan
+    if: needs.plan.outputs.target == 'vps'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    timeout-minutes: 20
+    steps:
+      - name: Check out deploy files
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Validate configuration
+        shell: bash
+        run: |
+          for name in VPS_HOST VPS_SSH_KEY VPS_KNOWN_HOSTS GHCR_READ_TOKEN; do
+            [[ -n "${!name}" ]] || { echo "::error::Missing secret $name in the '${{ inputs.environment }}' environment."; exit 1; }
+          done
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
+
+      - name: Set up SSH
+        shell: bash
+        run: |
+          install -d -m 700 ~/.ssh
+          echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          echo "${{ secrets.VPS_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+
+      - name: Copy compose files and scripts
+        shell: bash
+        run: |
+          host="deploy@${{ secrets.VPS_HOST }}"
+          scp -i ~/.ssh/deploy -r ops/deploy/vps/app/compose.yml ops/deploy/vps/scripts "$host:/opt/llansys/app/"
+          scp -i ~/.ssh/deploy ops/deploy/vps/edge/compose.yml ops/deploy/vps/edge/Caddyfile "$host:/opt/llansys/edge/"
+          ssh -i ~/.ssh/deploy "$host" 'chmod +x /opt/llansys/app/scripts/*.sh'
+
+      - name: Deploy
+        shell: bash
+        run: |
+          # The registry token goes over SSH stdin, never on a command line the server could log.
+          printf '%s' "$GHCR_READ_TOKEN" | ssh -i ~/.ssh/deploy "deploy@${{ secrets.VPS_HOST }}" \
+            "docker login ghcr.io -u '${{ github.repository_owner }}' --password-stdin >/dev/null && \
+             /opt/llansys/app/scripts/deploy.sh '${{ inputs.environment }}' '${{ needs.plan.outputs.tag }}'"
+        env:
+          GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
+
+      - name: Smoke test
+        if: vars.PUBLIC_URL != ''
+        shell: bash
+        run: |
+          for _ in $(seq 1 20); do curl -fsS "${{ vars.PUBLIC_URL }}/health/ready" && break; sleep 5; done
+          page=$(curl -fsS "${{ vars.PUBLIC_URL }}/products")
+          grep -q "LlanEd" <<< "$page"
+          curl -fsS -o /dev/null "${{ vars.PUBLIC_URL }}/_framework/blazor.web.js"
+
+  azure-aca:
+    needs: plan
+    if: needs.plan.outputs.target == 'azure-aca'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    timeout-minutes: 30
+    env:
+      RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+      WEB_APP: ${{ vars.AZURE_WEB_APP }}
+      MIGRATE_JOB: ${{ vars.AZURE_MIGRATE_JOB }}
+      WEB_IMAGE: ${{ needs.plan.outputs.repo }}-web:${{ needs.plan.outputs.tag }}
+      MIGRATE_IMAGE: ${{ needs.plan.outputs.repo }}-migrate:${{ needs.plan.outputs.tag }}
+    steps:
+      - name: Validate configuration
+        shell: bash
+        run: |
+          for name in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID RG WEB_APP MIGRATE_JOB; do
+            [[ -n "${!name}" ]] || { echo "::error::Missing variable $name in the '${{ inputs.environment }}' environment."; exit 1; }
+          done
+        env:
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign in to Azure (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Apply migrations (Container Apps job)
+        shell: bash
+        run: |
+          az containerapp job update -g "$RG" -n "$MIGRATE_JOB" --image "$MIGRATE_IMAGE" -o none
+          run=$(az containerapp job start -g "$RG" -n "$MIGRATE_JOB" --query name -o tsv)
+          echo "Migration run: $run"
+          for _ in $(seq 1 90); do
+            status=$(az containerapp job execution show -g "$RG" -n "$MIGRATE_JOB" --job-execution-name "$run" --query properties.status -o tsv)
+            echo "  $status"
+            [[ "$status" == "Succeeded" ]] && exit 0
+            [[ "$status" == "Failed" || "$status" == "Stopped" ]] && { echo "::error::Migration $status; the app was NOT updated."; exit 1; }
+            sleep 10
+          done
+          echo "::error::Migration timed out; the app was NOT updated."; exit 1
+
+      - name: Update the web app
+        shell: bash
+        run: az containerapp update -g "$RG" -n "$WEB_APP" --image "$WEB_IMAGE" -o none
+
+      - name: Smoke test
+        shell: bash
+        run: |
+          url="${{ vars.PUBLIC_URL }}"
+          [[ -n "$url" ]] || url="https://$(az containerapp show -g "$RG" -n "$WEB_APP" --query properties.configuration.ingress.fqdn -o tsv)"
+          for _ in $(seq 1 30); do curl -fsS "$url/health/ready" && break; sleep 10; done
+          page=$(curl -fsS "$url/products")
+          grep -q "LlanEd" <<< "$page"
+          curl -fsS -o /dev/null "$url/_framework/blazor.web.js"

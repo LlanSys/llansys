@@ -1,0 +1,36 @@
+# Values come from /opt/llansys/edge/.env (see .env.example).
+{
+	email {$ACME_EMAIL}
+	servers {
+		# Not behind Cloudflare (default): trust nobody, so visitors can't fake their IP with headers.
+		# Behind Cloudflare: list Cloudflare's ranges and read the visitor IP from CF-Connecting-IP.
+		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
+		client_ip_headers {$CLIENT_IP_HEADER:X-Forwarded-For}
+	}
+}
+
+(common) {
+	encode zstd gzip
+	header -Server
+	# Interactive Server (admin, demos) uses WebSockets; Caddy proxies them without extra config.
+}
+
+{$PROD_DOMAIN}, www.{$PROD_DOMAIN} {
+	import common
+	@www host www.{$PROD_DOMAIN}
+	redir @www https://{$PROD_DOMAIN}{uri} permanent
+	reverse_proxy production-web:8080 {
+		# Exactly one value: the visitor IP Caddy resolved (via Cloudflare when configured above).
+		header_up X-Forwarded-For {client_ip}
+		health_uri /health/live
+		health_interval 30s
+	}
+}
+
+{$STAGING_DOMAIN} {
+	import common
+	header X-Robots-Tag "noindex, nofollow"
+	reverse_proxy staging-web:8080 {
+		header_up X-Forwarded-For {client_ip}
+	}
+}

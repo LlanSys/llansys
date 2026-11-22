@@ -1,0 +1,67 @@
+# One LlanSys environment (production or staging) on a VPS. Started by scripts/deploy.sh:
+#   ENVIRONMENT=production IMAGE_TAG=sha-abc123 docker compose -p cg-llansys-production -f compose.yml --env-file production.env up -d
+# The web container joins the shared "llansys-edge" network so Caddy can reach it as "<environment>-web".
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: llansys
+      POSTGRES_USER: llansys
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U llansys -d llansys"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [internal]
+
+  migrate:
+    profiles: ["migrate"]
+    image: ${IMAGE_REPOSITORY:-ghcr.io/llansys/llansys}-migrate:${IMAGE_TAG:?set IMAGE_TAG}
+    environment:
+      ConnectionStrings__Default: Host=db;Database=llansys;Username=llansys;Password=${POSTGRES_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+
+  web:
+    image: ${IMAGE_REPOSITORY:-ghcr.io/llansys/llansys}-web:${IMAGE_TAG:?set IMAGE_TAG}
+    restart: unless-stopped
+    env_file: ${ENVIRONMENT:?set ENVIRONMENT}.env
+    environment:
+      ConnectionStrings__Default: Host=db;Database=llansys;Username=llansys;Password=${POSTGRES_PASSWORD}
+      DataProtection__Store: Database
+      ReverseProxy__Enabled: "true"
+      ReverseProxy__KnownNetworks__0: 172.16.0.0/12
+      ReverseProxy__KnownNetworks__1: 192.168.0.0/16
+      ReverseProxy__KnownNetworks__2: 10.0.0.0/8
+    volumes:
+      - media:/media
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080' || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 8
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+    networks:
+      internal: {}
+      llansys-edge:
+        aliases: ["${ENVIRONMENT}-web"]
+
+networks:
+  internal: {}
+  llansys-edge:
+    external: true
+
+volumes:
+  db-data:
+  media:

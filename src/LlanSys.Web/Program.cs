@@ -10,7 +10,9 @@ using LlanSys.Web.Persistence;
 using LlanSys.Web.SharedKernel.Components.Hosting;
 using LlanSys.Web.SharedKernel.Security;
 using LlanSys.Web.SharedKernel.Web;
+using LlanSys.Web.Persistence.DataContext;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -30,12 +32,23 @@ builder.Host.UseSerilog((context, services, configuration) => configuration
 
 builder.Services.AddSingleton(TimeProvider.System);
 
-// Containers lose in-memory keys on rebuild, which would sign everyone out and break antiforgery tokens.
+// Keys that protect sign-in cookies and form tokens must survive restarts and be shared by every instance:
+// DataProtection:Store = Database (any host, recommended) or a folder via DataProtection:KeysPath (Docker volume).
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("LlanSys");
 if (builder.Configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath)
 {
-    builder.Services.AddDataProtection()
-        .SetApplicationName("LlanSys")
-        .PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+}
+else if (builder.Configuration["DataProtection:Store"] == "Database")
+{
+    dataProtection.PersistKeysToDbContext<ApplicationDBContext>();
+}
+
+// Behind Caddy, Cloudflare or the Azure Container Apps ingress: read the real visitor IP from trusted proxies only.
+var reverseProxy = builder.Configuration.GetSection(ReverseProxySettings.SectionName).Get<ReverseProxySettings>() ?? new ReverseProxySettings();
+if (reverseProxy.Enabled)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options => ReverseProxySettings.Apply(options, reverseProxy));
 }
 
 builder.Services.AddPersistence(builder.Configuration);
@@ -60,6 +73,11 @@ var app = builder.Build();
 
 await app.InitializeBootstrapAdminAsync();
 await app.SeedProductCatalogueAsync();
+
+if (reverseProxy.Enabled)
+{
+    app.UseForwardedHeaders();
+}
 
 // First, so error pages and status-code pages also carry the reference ID and security headers.
 app.UseMiddleware<RequestReferenceMiddleware>();

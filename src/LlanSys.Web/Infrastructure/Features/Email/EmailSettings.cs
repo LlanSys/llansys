@@ -5,7 +5,7 @@ public sealed class EmailSettings
 {
     public const string SectionName = "Email";
 
-    /// <summary>NoOp | Smtp | Resend | SendGrid | Brevo.</summary>
+    /// <summary>NoOp | Smtp | Resend | SendGrid | Brevo | AzureCommunication.</summary>
     public string Provider { get; set; } = EmailProviders.NoOp;
 
     public string FromAddress { get; set; } = string.Empty;
@@ -31,6 +31,15 @@ public sealed class EmailSettings
     public ApiKeySettings SendGrid { get; set; } = new();
 
     public ApiKeySettings Brevo { get; set; } = new();
+
+    public AzureCommunicationSettings AzureCommunication { get; set; } = new();
+
+    /// <summary>Azure Communication Services Email. The FromAddress must be on a domain verified in ACS.</summary>
+    public sealed class AzureCommunicationSettings
+    {
+        /// <summary>From the ACS resource's "Keys" page: endpoint=https://…;accesskey=…</summary>
+        public string ConnectionString { get; set; } = string.Empty;
+    }
 
     public sealed class SmtpSettings
     {
@@ -65,6 +74,7 @@ public static class EmailProviders
     public const string Resend = "Resend";
     public const string SendGrid = "SendGrid";
     public const string Brevo = "Brevo";
+    public const string AzureCommunication = "AzureCommunication";
 
-    public static readonly string[] All = [NoOp, Smtp, Resend, SendGrid, Brevo];
+    public static readonly string[] All = [NoOp, Smtp, Resend, SendGrid, Brevo, AzureCommunication];
 }

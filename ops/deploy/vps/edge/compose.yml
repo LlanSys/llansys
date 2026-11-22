@@ -1,0 +1,29 @@
+# Shared HTTPS front door for every LlanSys environment on this server (production + staging).
+# Caddy gets and renews certificates automatically and forwards to each environment's web container.
+#   docker compose -f /opt/llansys/edge/compose.yml --env-file /opt/llansys/edge/.env up -d
+name: cg-llansys-edge
+
+services:
+  caddy:
+    container_name: CG-llansys-edge
+    image: caddy:2.10
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    env_file: .env
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - llansys-edge
+
+networks:
+  llansys-edge:
+    name: llansys-edge
+
+volumes:
+  caddy-data:
+  caddy-config:

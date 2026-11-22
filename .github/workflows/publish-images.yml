@@ -1,0 +1,43 @@
+name: Publish images
+
+# Builds the web and migration images ONCE per commit on main, after the Quality workflow passes, and pushes them
+# to GitHub Container Registry tagged sha-<commit>. Every deploy target uses these same images (build once, promote).
+
+on:
+  workflow_run:
+    workflows: [Quality]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: Check out the tested commit
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ env.SHA }}
+
+      - name: Sign in to GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build and push
+        shell: bash
+        run: |
+          repo="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/llansys"
+          tag="sha-${SHA::7}"
+          docker build -f ops/docker/Dockerfile --target web -t "$repo-web:$tag" -t "$repo-web:main" .
+          docker build -f ops/docker/Dockerfile --target migrate -t "$repo-migrate:$tag" -t "$repo-migrate:main" .
+          docker push --all-tags "$repo-web"
+          docker push --all-tags "$repo-migrate"
+          echo "### Published \`$tag\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Deploy it with the **Deploy** workflow (image tag \`$tag\`)." >> "$GITHUB_STEP_SUMMARY"
