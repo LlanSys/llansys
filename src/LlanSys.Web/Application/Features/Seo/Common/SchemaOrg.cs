@@ -117,6 +117,30 @@ public static class SchemaOrg
         };
     }
 
+    public static Dictionary<string, object?> BlogPosting(string origin, Domain.Features.Blog.BlogPost post)
+    {
+        var result = new Dictionary<string, object?>
+        {
+            ["@type"] = "BlogPosting",
+            ["headline"] = post.Title,
+            ["description"] = post.Summary,
+            ["url"] = $"{origin}/blog/{post.Slug}",
+            ["image"] = post.Images.FirstOrDefault() is { } cover && Uri.TryCreate(new Uri(origin + "/"), cover.Url, out var absolute)
+                ? absolute.ToString()
+                : $"{origin}/og/blog/{post.Slug}.png",
+            ["datePublished"] = post.PublishedAt?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            ["dateModified"] = post.UpdatedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            ["author"] = new Dictionary<string, object?> { ["@type"] = "Person", ["name"] = post.AuthorName },
+            ["publisher"] = new Dictionary<string, object?> { ["@id"] = $"{origin}/#organization" }
+        };
+        if (post.Tags.Count > 0)
+        {
+            result["keywords"] = string.Join(", ", post.Tags);
+        }
+
+        return result;
+    }
+
     public static Dictionary<string, object?> Breadcrumbs(string origin, params (string Name, string Path)[] items)
     {
         return new()

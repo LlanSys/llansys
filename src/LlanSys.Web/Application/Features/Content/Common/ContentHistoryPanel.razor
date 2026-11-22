@@ -1,0 +1,68 @@
+@using System.Globalization
+@inject ContentHistory History
+
+@* Edit history for one item. Restoring loads the copy into the editor; it is only kept once the editor saves it. *@
+<div class="admin-panel admin-form">
+    <h2>Edit history</h2>
+    @if (ContentId is null)
+    {
+        <p class="muted small">Every save is kept here once the item has been saved for the first time.</p>
+    }
+    else if (revisions.Count == 0)
+    {
+        <p class="muted small">No saved versions yet. Each save from now on is kept (the last @Domain.Features.Content.ContentRevision.KeepPerItem).</p>
+    }
+    else
+    {
+        <table class="admin-table small">
+            <thead>
+                <tr><th>Version</th><th>Saved</th><th>By</th><th>Note</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var r in revisions.Take(showAll ? revisions.Count : 10))
+                {
+                    <tr>
+                        <td>v@(r.Number)@(r == revisions[0] ? " (current)" : "")</td>
+                        <td>@r.SavedAt.ToLocalTime().ToString("d MMM yyyy HH:mm", CultureInfo.InvariantCulture)</td>
+                        <td>@r.SavedBy</td>
+                        <td>@r.Label@(r.Note is null ? "" : $" · {r.Note}")</td>
+                        <td>
+                            @if (r != revisions[0])
+                            {
+                                <button type="button" class="btn btn-sm btn-secondary" @onclick="() => OnRestore.InvokeAsync(r.Number)">Load into editor</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        @if (revisions.Count > 10 && !showAll)
+        {
+            <button type="button" class="link small" @onclick="() => showAll = true">Show all @revisions.Count versions</button>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string ContentType { get; set; } = string.Empty;
+
+    [Parameter] public Guid? ContentId { get; set; }
+
+    /// <summary>Change this after a save to reload the list.</summary>
+    [Parameter] public int Refresh { get; set; }
+
+    [Parameter] public EventCallback<int> OnRestore { get; set; }
+
+    private IReadOnlyList<RevisionSummary> revisions = [];
+    private bool showAll;
+    private (Guid?, int) loaded = (null, -1);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (ContentId is { } id && loaded != (ContentId, Refresh))
+        {
+            loaded = (ContentId, Refresh);
+            revisions = await History.ListAsync(ContentType, id, CancellationToken.None);
+        }
+    }
+}

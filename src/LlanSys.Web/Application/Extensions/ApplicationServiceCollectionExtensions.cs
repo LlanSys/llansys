@@ -1,4 +1,9 @@
 using FluentValidation;
+using LlanSys.Web.Application.Features.Blog.Admin.EditBlog;
+using LlanSys.Web.Application.Features.Blog.Public.GetBlog;
+using LlanSys.Web.Application.Features.Content.Common;
+using LlanSys.Web.Application.Features.Industries.Admin.EditIndustries;
+using LlanSys.Web.Application.Features.Industries.Public.GetIndustries;
 using LlanSys.Web.Application.Features.Company.Admin.EditCompany;
 using LlanSys.Web.Application.Features.Company.Public.GetCompany;
 using LlanSys.Web.Application.Features.Legal.Admin.EditLegal;
@@ -57,6 +62,14 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<GetLegal>();
         services.AddScoped<EditProof>();
         services.AddScoped<GetProof>();
+
+        // Blog, industries, edit history and preview links
+        services.AddScoped<EditBlog>();
+        services.AddScoped<GetBlog>();
+        services.AddScoped<EditIndustries>();
+        services.AddScoped<GetIndustries>();
+        services.AddScoped<ContentHistory>();
+        services.AddSingleton<PreviewLinks>();
 
         return services;
     }

@@ -200,6 +200,10 @@ else if (model is not null)
             </div>
         </div>
 
+        <div class="admin-panel">
+            <label>Note for the edit history (optional) <input @bind="note" maxlength="120" /></label>
+        </div>
+
         <div class="save-bar">
             <button type="submit" class="btn btn-primary" disabled="@saving">@(saving ? "Saving…" : "Save")</button>
             @if (conflict)
@@ -208,6 +212,8 @@ else if (model is not null)
             }
         </div>
     </EditForm>
+
+    <ContentHistoryPanel ContentType="@LlanSys.Web.Domain.Features.Content.ContentTypes.Product" ContentId="Id" Refresh="refresh" OnRestore="RestoreAsync" />
 }
 </StaffErrorBoundary>
 
@@ -265,7 +271,7 @@ else if (model is not null)
     {
         saving = true;
         message = null;
-        var response = await Handler.HandleAsync(model!, CancellationToken.None);
+        var response = await Handler.HandleAsync(model!, CancellationToken.None, actorEmail, string.IsNullOrWhiteSpace(note) ? null : note.Trim());
         saving = false;
         succeeded = response.IsSuccess;
         conflict = response.Error?.Code == "product.conflict";
@@ -280,6 +286,8 @@ else if (model is not null)
             }
 
             model = response.Data;
+            note = null;
+            refresh++;
         }
     }
 
@@ -289,5 +297,24 @@ else if (model is not null)
         conflict = false;
         message = "Reloaded the latest saved version.";
         succeeded = true;
+    }
+
+    private string? note;
+    private int refresh;
+
+    private async Task RestoreAsync(int number)
+    {
+        var old = await Handler.LoadRevisionAsync(Id!.Value, number, CancellationToken.None);
+        if (old is null)
+        {
+            succeeded = false;
+            message = "That version is no longer available.";
+            return;
+        }
+
+        model = old;
+        note = $"Restored v{number}";
+        succeeded = true;
+        message = $"Version {number} is loaded into the editor. Check it, then Save to make it the current version.";
     }
 }

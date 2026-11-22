@@ -150,6 +150,7 @@ Done: staff management (invitations, permission-based roles, deactivation, 2FA r
 Done: company/About/team, legal pages with versions, testimonials and case studies with consent, product screenshots, pricing display, rich text, per-item uploads.
 Done: SEO (robots, sitemap, canonical/OG tags, generated share images, schema.org data, 301 redirects).
 Done: deployment kits: Hetzner/DigitalOcean VPS (Compose + Caddy, rollback, encrypted backups) and Azure Container Apps (Bicep); switchable email (Resend, ACS, …) and media (local, Hetzner, Azure Blob, S3). See [ops/deploy/README.md](ops/deploy/README.md).
-Next: blog/industries/preview, real trial provisioning.
+Done: blog (tags, RSS, related posts), industry pages, expiring preview links for drafts (blog, industries, case studies), edit history with restore (blog, industries, case studies, products). Blog writing has its own permission (`blog.write`).
+Next: real trial provisioning and product demo links.
 Done: local Docker compose group cg-llansys with automatic, skip-if-current migrations on pull.
 Done: security headers + CSP, error page with reference ID, unit/architecture/integration tests, CI with warnings as errors.

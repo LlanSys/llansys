@@ -1,3 +1,5 @@
+using LlanSys.Web.Application.Features.Content.Common;
+using LlanSys.Web.Domain.Features.Content;
 using LlanSys.Web.Domain.Features.Proof;
 using LlanSys.Web.Persistence.DataContext;
 using Microsoft.EntityFrameworkCore;
@@ -9,7 +11,7 @@ public sealed record PublicTestimonial(string Quote, string PersonName, string? 
 public sealed record CaseStudyCard(string Slug, string Title, string Organisation, string? ProductSlug, string Summary, string? ImageUrl, string? ImageAlt);
 
 /// <summary>Published social proof only. Sections using it are hidden when nothing is published.</summary>
-public sealed class GetProof(IDbContextFactory<ApplicationDBContext> contextFactory)
+public sealed class GetProof(IDbContextFactory<ApplicationDBContext> contextFactory, PreviewLinks previews)
 {
     /// <param name="productSlug">Null for the home page (all), or a product's slug (that product's plus company-wide).</param>
     public async Task<IReadOnlyList<PublicTestimonial>> TestimonialsAsync(string? productSlug, CancellationToken cancellationToken)
@@ -33,10 +35,18 @@ public sealed class GetProof(IDbContextFactory<ApplicationDBContext> contextFact
         return [.. rows.Select(c => new CaseStudyCard(c.Slug, c.Title, c.Organisation, c.ProductSlug, c.Summary, c.Images.FirstOrDefault()?.Url, c.Images.FirstOrDefault()?.Alt))];
     }
 
-    public async Task<CaseStudy?> CaseStudyAsync(string slug, CancellationToken cancellationToken)
+    /// <summary>A published case study, or a draft opened with a valid preview link (e.g. for the customer to approve).</summary>
+    public async Task<(CaseStudy Study, bool IsPreview)?> CaseStudyAsync(string slug, string? previewToken, CancellationToken cancellationToken)
     {
         await using var db = await contextFactory.CreateDbContextAsync(cancellationToken);
-        return await db.CaseStudies.AsNoTracking().SingleOrDefaultAsync(c => c.Slug == slug && c.IsPublished, cancellationToken);
+        var study = await db.CaseStudies.AsNoTracking().SingleOrDefaultAsync(c => c.Slug == slug, cancellationToken);
+        if (study is null)
+        {
+            return null;
+        }
+
+        var preview = previews.IsValid(previewToken, ContentTypes.CaseStudy, study.Id);
+        return study.IsPublished || preview ? (study, preview) : null;
     }
 
     public async Task<bool> AnyCaseStudiesAsync(CancellationToken cancellationToken)

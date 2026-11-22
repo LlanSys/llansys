@@ -51,6 +51,14 @@ public static class SiteMapEndpoints
                 var studies = await db.CaseStudies.AsNoTracking().Where(c => c.IsPublished)
                     .Select(c => new { c.Slug, c.UpdatedAt })
                     .ToListAsync(cancellationToken);
+                var posts = await db.BlogPosts.AsNoTracking().Where(p => p.IsPublished)
+                    .OrderByDescending(p => p.PublishedAt)
+                    .Select(p => new { p.Slug, p.UpdatedAt })
+                    .ToListAsync(cancellationToken);
+                var industries = await db.Industries.AsNoTracking().Where(i => i.IsPublished)
+                    .OrderBy(i => i.DisplayOrder)
+                    .Select(i => new { i.Slug, i.UpdatedAt })
+                    .ToListAsync(cancellationToken);
                 var legal = await db.LegalDocuments.AsNoTracking()
                     .Select(d => new { d.Kind, Latest = d.Revisions.Max(r => (DateTimeOffset?)r.PublishedAt) })
                     .Where(d => d.Latest != null)
@@ -65,6 +73,18 @@ public static class SiteMapEndpoints
                 {
                     urls.Add(("/case-studies", studies.Max(s => s.UpdatedAt)));
                     urls.AddRange(studies.Select(s => ($"/case-studies/{s.Slug}", (DateTimeOffset?)s.UpdatedAt)));
+                }
+
+                if (industries.Count > 0)
+                {
+                    urls.Add(("/industries", industries.Max(i => i.UpdatedAt)));
+                    urls.AddRange(industries.Select(i => ($"/industries/{i.Slug}", (DateTimeOffset?)i.UpdatedAt)));
+                }
+
+                if (posts.Count > 0)
+                {
+                    urls.Add(("/blog", posts.Max(p => p.UpdatedAt)));
+                    urls.AddRange(posts.Select(p => ($"/blog/{p.Slug}", (DateTimeOffset?)p.UpdatedAt)));
                 }
 
                 urls.AddRange(legal.Select(d => ($"/{Domain.Features.Legal.LegalDocument.Slug(d.Kind)}", d.Latest)));

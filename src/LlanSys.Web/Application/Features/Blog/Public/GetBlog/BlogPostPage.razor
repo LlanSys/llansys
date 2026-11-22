@@ -1,0 +1,135 @@
+@page "/blog/{Slug}"
+@using System.Globalization
+@using LlanSys.Web.Application.Features.Seo.Common
+@using LlanSys.Web.Domain.Features.Blog
+@inject GetBlog Query
+@inject GetProductDetail ProductQuery
+@inject IConfiguration Configuration
+@inject NavigationManager Navigation
+
+@if (post is not null)
+{
+    <SeoMetadata Title="@($"{post.Title} | LlanSys blog")" Description="@post.Summary" OgType="article"
+                 CanonicalPath="@($"/blog/{post.Slug}")"
+                 Robots="@(isPreview ? "noindex, nofollow" : null)"
+                 ImagePath="@(isPreview ? "/og/site.png" : $"/og/blog/{post.Slug}.png")" StructuredData="schema" />
+
+    @if (isPreview)
+    {
+        <PreviewBanner IsPublished="post.IsPublished" />
+    }
+
+    <article>
+        <section class="page-hero">
+            <div class="container narrow">
+                <p class="eyebrow"><a href="blog">Blog</a> · @((post.PublishedAt ?? post.UpdatedAt).ToString("d MMMM yyyy", CultureInfo.InvariantCulture))</p>
+                <h1>@post.Title</h1>
+                <p class="lead">@post.Summary</p>
+                <p class="small muted">By @post.AuthorName</p>
+            </div>
+        </section>
+
+        <section class="section">
+            <div class="container narrow">
+                @if (post.Images.FirstOrDefault() is { } cover)
+                {
+                    <figure class="cover">
+                        <img src="@cover.Url" alt="@cover.Alt" />
+                        @if (cover.Caption is not null)
+                        {
+                            <figcaption>@cover.Caption</figcaption>
+                        }
+                    </figure>
+                }
+                <RichContent Html="@post.BodyHtml" />
+
+                @if (post.Tags.Count > 0)
+                {
+                    <nav class="tag-list" aria-label="Tags">
+                        @foreach (var t in post.Tags)
+                        {
+                            <a class="tag" href="blog?tag=@Uri.EscapeDataString(t)">@t</a>
+                        }
+                    </nav>
+                }
+            </div>
+        </section>
+
+        @if (post.Images.Count > 1)
+        {
+            <section class="section alt">
+                <div class="container">
+                    <div class="gallery">
+                        @foreach (var image in post.Images.Skip(1))
+                        {
+                            <figure>
+                                <img src="@image.Url" alt="@image.Alt" loading="lazy" />
+                                @if (image.Caption is not null)
+                                {
+                                    <figcaption>@image.Caption</figcaption>
+                                }
+                            </figure>
+                        }
+                    </div>
+                </div>
+            </section>
+        }
+    </article>
+
+    @if (related.Count > 0)
+    {
+        <section class="section">
+            <div class="container">
+                <h2>Related posts</h2>
+                <div class="product-grid">
+                    @foreach (var r in related)
+                    {
+                        <a class="product-card" href="blog/@r.Slug">
+                            <span class="product-name">@r.Title</span>
+                            <span class="product-summary">@r.Summary</span>
+                        </a>
+                    }
+                </div>
+            </div>
+        </section>
+    }
+
+    <CtaBand ProductSlug="@post.ProductSlug" ProductName="@productName" TrialEnabled="trialEnabled" />
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = string.Empty;
+
+    [SupplyParameterFromQuery(Name = "preview")] public string? Preview { get; set; }
+
+    private BlogPost? post;
+    private bool isPreview;
+    private string? productName;
+    private bool trialEnabled = true;
+    private IReadOnlyList<BlogCard> related = [];
+    private IReadOnlyList<object> schema = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var found = await Query.PostAsync(Slug, Preview, CancellationToken.None);
+        if (found is null)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        (post, isPreview) = found.Value;
+        related = await Query.RelatedAsync(post, CancellationToken.None);
+        if (post.ProductSlug is not null && await ProductQuery.HandleAsync(post.ProductSlug, CancellationToken.None) is { } product)
+        {
+            productName = product.Name;
+            trialEnabled = product.TrialEnabled;
+        }
+
+        if (!isPreview)
+        {
+            var origin = SchemaOrg.Origin(Configuration);
+            schema = [SchemaOrg.BlogPosting(origin, post), SchemaOrg.Breadcrumbs(origin, ("Home", "/"), ("Blog", "/blog"), (post.Title, $"/blog/{post.Slug}"))];
+        }
+    }
+}

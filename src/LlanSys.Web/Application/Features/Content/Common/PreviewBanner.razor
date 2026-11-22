@@ -1,0 +1,8 @@
+@* Shown at the top of a page opened with a preview link. *@
+<div class="preview-banner" role="status">
+    <strong>Preview</strong> · @(IsPublished ? "This is the saved version of a published page." : "This page is not published yet. Only people with this link can see it.")
+</div>
+
+@code {
+    [Parameter] public bool IsPublished { get; set; }
+}

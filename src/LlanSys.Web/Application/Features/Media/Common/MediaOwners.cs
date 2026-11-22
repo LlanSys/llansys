@@ -7,4 +7,6 @@ public static class MediaOwners
     public const string TeamMember = "team-member";
     public const string Testimonial = "testimonial";
     public const string CaseStudy = "case-study";
+    public const string BlogPost = "blog-post";
+    public const string Industry = "industry";
 }

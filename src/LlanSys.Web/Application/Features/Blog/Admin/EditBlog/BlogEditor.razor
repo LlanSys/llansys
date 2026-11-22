@@ -1,0 +1,191 @@
+@page "/admin/blog/new"
+@page "/admin/blog/{Id:guid}"
+@layout AdminLayout
+@rendermode InteractiveServer
+@attribute [Authorize(Policy = StaffPolicies.WriteBlog)]
+@using LlanSys.Web.Domain.Features.Blog
+@using LlanSys.Web.Domain.Features.Content
+@using LlanSys.Web.Infrastructure.Features.Identity
+@inject EditBlog Operations
+@inject GetProducts ProductsQuery
+@inject NavigationManager Navigation
+
+<PageTitle>@(Id is null ? "New post" : model?.Title) | LlanSys admin</PageTitle>
+
+<StaffErrorBoundary>
+    @if (notFound)
+    {
+        <h1>Post not found</h1>
+        <a href="admin/blog">Back to the blog</a>
+    }
+    else if (model is not null)
+    {
+        <div class="admin-head">
+            <div>
+                <a href="admin/blog" class="small">← Blog</a>
+                <h1>@(Id is null ? "New post" : model.Title)</h1>
+            </div>
+            <div class="actions">
+                @if (Id is { } id)
+                {
+                    <PreviewLinkPanel ContentType="@ContentTypes.BlogPost" ContentId="id" Path="@($"/blog/{savedSlug}")" />
+                }
+                @if (Id is not null && model.IsPublished)
+                {
+                    <a class="btn btn-secondary btn-sm" href="blog/@savedSlug" target="_blank">View on site ↗</a>
+                }
+            </div>
+        </div>
+
+        @if (message is not null)
+        {
+            <div class="alert @(ok ? "alert-ok" : "alert-error")" role="status">@message</div>
+        }
+
+        <div class="admin-panel admin-form">
+            <div class="admin-grid">
+                <label class="wide">Title <input @bind="model.Title" maxlength="160" /></label>
+                <label>Address (blog/…) <input @bind="model.Slug" maxlength="80" placeholder="mpesa-school-fees" /></label>
+                <label>Author <input @bind="model.AuthorName" maxlength="120" /></label>
+                <label>Tags (comma-separated) <input @bind="model.Tags" maxlength="200" placeholder="schools, mpesa" /></label>
+                <label>
+                    About a product
+                    <select @bind="model.ProductSlug">
+                        <option value="">None</option>
+                        @foreach (var p in products)
+                        {
+                            <option value="@p.Slug">@p.Name</option>
+                        }
+                    </select>
+                </label>
+                <label class="wide">Summary (list, search results and share cards) <textarea rows="2" @bind="model.Summary" maxlength="300"></textarea></label>
+            </div>
+        </div>
+
+        <div class="admin-panel admin-form">
+            <RichTextEditor Label="Article" @bind-Value="model.BodyHtml" />
+        </div>
+
+        <div class="admin-panel admin-form">
+            <h2>Images</h2>
+            <p class="muted small">The first image is the cover (list and top of the post); the rest are shown after the article.</p>
+            @if (model.Images.Count < BlogPost.MaxImages)
+            {
+                <ImageUpload Profile="ImageProfile.Photo" Multiple="true" MaxFiles="@(BlogPost.MaxImages - model.Images.Count)" UploadedBy="@actor" OnUploaded="AddImage" />
+            }
+            @foreach (var image in model.Images)
+            {
+                <div class="image-row">
+                    <img src="@image.Url" alt="" width="120" />
+                    <div class="admin-grid" style="flex:1">
+                        <label>Description for screen readers (alt text) <input @bind="image.Alt" maxlength="200" /></label>
+                        <label>Caption (optional) <input @bind="image.Caption" maxlength="200" /></label>
+                    </div>
+                    <div class="actions">
+                        @if (model.Images.IndexOf(image) > 0)
+                        {
+                            <button class="btn btn-sm btn-secondary" @onclick="() => MakeCover(image)">Make cover</button>
+                        }
+                        <button class="btn btn-sm btn-secondary" @onclick="() => model.Images.Remove(image)">Remove</button>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <div class="admin-panel admin-form">
+            <label class="check"><input type="checkbox" @bind="model.IsPublished" /> Published on the website</label>
+            <label>Note for the edit history (optional) <input @bind="note" maxlength="120" placeholder="e.g. Fixed prices after review" /></label>
+        </div>
+
+        <div class="save-bar">
+            <button class="btn btn-primary" @onclick="SaveAsync">Save</button>
+            @if (Id is not null)
+            {
+                <button class="btn btn-secondary" @onclick="DeleteAsync">Delete</button>
+            }
+        </div>
+
+        <ContentHistoryPanel ContentType="@ContentTypes.BlogPost" ContentId="Id" Refresh="refresh" OnRestore="RestoreAsync" />
+    }
+</StaffErrorBoundary>
+
+@code {
+    [Parameter] public Guid? Id { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private BlogPostModel? model;
+    private IReadOnlyList<ProductCard> products = [];
+    private string actor = string.Empty;
+    private string savedSlug = string.Empty;
+    private string? note;
+    private bool notFound;
+    private string? message;
+    private bool ok;
+    private int refresh;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var user = (await AuthState).User;
+        actor = user.Identity?.Name ?? "unknown";
+        products = await ProductsQuery.HandleAsync(CancellationToken.None);
+        if (Id is { } id)
+        {
+            model = await Operations.LoadAsync(id, CancellationToken.None);
+            notFound = model is null;
+            savedSlug = model?.Slug ?? string.Empty;
+        }
+        else
+        {
+            model = new BlogPostModel();
+        }
+    }
+
+    private void AddImage(UploadedImage image) => model!.Images.Add(new ContentImageRow { MediaId = image.Id, Url = image.Url });
+
+    private void MakeCover(ContentImageRow image)
+    {
+        model!.Images.Remove(image);
+        model.Images.Insert(0, image);
+    }
+
+    private async Task SaveAsync()
+    {
+        var response = await Operations.SaveAsync(model!, actor, string.IsNullOrWhiteSpace(note) ? null : note.Trim(), CancellationToken.None);
+        ok = response.IsSuccess;
+        message = response.Message;
+        if (ok && Id is null)
+        {
+            Navigation.NavigateTo($"admin/blog/{response.Data}");
+        }
+        else if (ok)
+        {
+            note = null;
+            model = await Operations.LoadAsync(Id!.Value, CancellationToken.None);
+            savedSlug = model?.Slug ?? savedSlug;
+            refresh++;
+        }
+    }
+
+    private async Task RestoreAsync(int number)
+    {
+        var old = await Operations.LoadRevisionAsync(Id!.Value, number, CancellationToken.None);
+        if (old is null)
+        {
+            ok = false;
+            message = "That version is no longer available.";
+            return;
+        }
+
+        model = old;
+        note = $"Restored v{number}";
+        ok = true;
+        message = $"Version {number} is loaded into the editor. Check it, then Save to make it the current version.";
+    }
+
+    private async Task DeleteAsync()
+    {
+        await Operations.DeleteAsync(Id!.Value, CancellationToken.None);
+        Navigation.NavigateTo("admin/blog");
+    }
+}

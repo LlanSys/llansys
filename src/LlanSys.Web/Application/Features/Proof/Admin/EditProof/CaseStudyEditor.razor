@@ -4,6 +4,7 @@
 @rendermode InteractiveServer
 @attribute [Authorize(Policy = StaffPolicies.EditContent)]
 @using System.Globalization
+@using LlanSys.Web.Domain.Features.Content
 @using LlanSys.Web.Domain.Features.Proof
 @using LlanSys.Web.Infrastructure.Features.Identity
 @inject EditProof Operations
@@ -25,10 +26,16 @@
                 <a href="admin/case-studies" class="small">← Case studies</a>
                 <h1>@(Id is null ? "New case study" : model.Title)</h1>
             </div>
-            @if (model.IsPublished)
-            {
-                <a class="btn btn-secondary btn-sm" href="case-studies/@model.Slug" target="_blank">View on site ↗</a>
-            }
+            <div class="actions">
+                @if (Id is { } id)
+                {
+                    <PreviewLinkPanel ContentType="@ContentTypes.CaseStudy" ContentId="id" Path="@($"/case-studies/{savedSlug}")" />
+                }
+                @if (model.IsPublished)
+                {
+                    <a class="btn btn-secondary btn-sm" href="case-studies/@savedSlug" target="_blank">View on site ↗</a>
+                }
+            </div>
         </div>
 
         @if (message is not null)
@@ -91,6 +98,8 @@
                 <p class="muted small">Consent recorded by @model.ConsentRecordedBy, @at.ToLocalTime().ToString("d MMM yyyy", CultureInfo.InvariantCulture).</p>
             }
             <label class="check" style="margin-top:8px"><input type="checkbox" @bind="model.IsPublished" disabled="@(!model.ConsentReceived)" /> Published on the website</label>
+            <p class="muted small">Before consent is recorded, send the customer a preview link so they can approve the page.</p>
+            <label>Note for the edit history (optional) <input @bind="note" maxlength="120" /></label>
         </div>
 
         <div class="save-bar">
@@ -100,6 +109,8 @@
                 <button class="btn btn-secondary" @onclick="DeleteAsync">Delete</button>
             }
         </div>
+
+        <ContentHistoryPanel ContentType="@ContentTypes.CaseStudy" ContentId="Id" Refresh="refresh" OnRestore="RestoreAsync" />
     }
 </StaffErrorBoundary>
 
@@ -112,6 +123,9 @@
     private IReadOnlyList<ProductCard> products = [];
     private string actor = string.Empty;
     private bool notFound;
+    private string savedSlug = string.Empty;
+    private string? note;
+    private int refresh;
     private string? message;
     private bool ok;
 
@@ -123,6 +137,7 @@
         {
             model = await Operations.LoadCaseStudyAsync(id, CancellationToken.None);
             notFound = model is null;
+            savedSlug = model?.Slug ?? string.Empty;
         }
         else
         {
@@ -139,7 +154,7 @@
             model.IsPublished = false;
         }
 
-        var response = await Operations.SaveCaseStudyAsync(model, actor, CancellationToken.None);
+        var response = await Operations.SaveCaseStudyAsync(model, actor, CancellationToken.None, string.IsNullOrWhiteSpace(note) ? null : note.Trim());
         ok = response.IsSuccess;
         message = response.Message;
         if (ok && Id is null)
@@ -148,8 +163,27 @@
         }
         else if (ok)
         {
+            note = null;
             model = await Operations.LoadCaseStudyAsync(Id!.Value, CancellationToken.None);
+            savedSlug = model?.Slug ?? savedSlug;
+            refresh++;
         }
+    }
+
+    private async Task RestoreAsync(int number)
+    {
+        var old = await Operations.LoadCaseStudyRevisionAsync(Id!.Value, number, CancellationToken.None);
+        if (old is null)
+        {
+            ok = false;
+            message = "That version is no longer available.";
+            return;
+        }
+
+        model = old;
+        note = $"Restored v{number}";
+        ok = true;
+        message = $"Version {number} is loaded into the editor. Check it, then Save to make it the current version.";
     }
 
     private async Task DeleteAsync()

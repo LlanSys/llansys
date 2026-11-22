@@ -1,5 +1,7 @@
 using FluentValidation;
+using LlanSys.Web.Application.Features.Content.Common;
 using LlanSys.Web.Application.Features.Media.Common;
+using LlanSys.Web.Domain.Features.Content;
 using LlanSys.Web.Domain.Features.Products;
 using LlanSys.Web.Domain.Shared;
 using LlanSys.Web.Persistence.DataContext;
@@ -172,7 +174,8 @@ public sealed class ProductEditorValidator : AbstractValidator<ProductEditorMode
 public sealed class SaveProduct(
     IDbContextFactory<ApplicationDBContext> contextFactory,
     IValidator<ProductEditorModel> validator,
-    TimeProvider clock)
+    TimeProvider clock,
+    ContentHistory history)
 {
     public async Task<ProductEditorModel?> LoadAsync(Guid id, CancellationToken cancellationToken)
     {
@@ -214,7 +217,23 @@ public sealed class SaveProduct(
         };
     }
 
-    public async Task<AppResponse<ProductEditorModel>> HandleAsync(ProductEditorModel model, CancellationToken cancellationToken)
+    /// <summary>An earlier version, ready to be saved over the current one (the slug never changes).</summary>
+    public async Task<ProductEditorModel?> LoadRevisionAsync(Guid id, int number, CancellationToken cancellationToken)
+    {
+        var current = await LoadAsync(id, cancellationToken);
+        var old = await history.LoadAsync<ProductEditorModel>(ContentTypes.Product, id, number, cancellationToken);
+        if (current is null || old is null)
+        {
+            return null;
+        }
+
+        old.Id = id;
+        old.Version = current.Version;
+        old.Slug = current.Slug;
+        return old;
+    }
+
+    public async Task<AppResponse<ProductEditorModel>> HandleAsync(ProductEditorModel model, CancellationToken cancellationToken, string? actor = null, string? note = null)
     {
         var validation = await validator.ValidateAsync(model, cancellationToken);
         if (!validation.IsValid)
@@ -310,6 +329,7 @@ public sealed class SaveProduct(
         }
 
         var saved = await LoadAsync(product.Id, cancellationToken);
+        await history.RecordAsync(ContentTypes.Product, product.Id, saved!, saved!.Name, note ?? saved.Publication.ToString(), actor ?? "system", cancellationToken);
         return AppResponses.Success(saved!, "Saved.");
     }
 }

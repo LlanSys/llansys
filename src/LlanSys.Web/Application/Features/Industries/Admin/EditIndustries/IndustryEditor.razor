@@ -1,0 +1,190 @@
+@page "/admin/industries/new"
+@page "/admin/industries/{Id:guid}"
+@layout AdminLayout
+@rendermode InteractiveServer
+@attribute [Authorize(Policy = StaffPolicies.EditContent)]
+@using LlanSys.Web.Domain.Features.Content
+@using LlanSys.Web.Domain.Features.Industries
+@using LlanSys.Web.Infrastructure.Features.Identity
+@inject EditIndustries Operations
+@inject GetProducts ProductsQuery
+@inject NavigationManager Navigation
+
+<PageTitle>@(Id is null ? "New industry" : model?.Name) | LlanSys admin</PageTitle>
+
+<StaffErrorBoundary>
+    @if (notFound)
+    {
+        <h1>Industry not found</h1>
+        <a href="admin/industries">Back to industries</a>
+    }
+    else if (model is not null)
+    {
+        <div class="admin-head">
+            <div>
+                <a href="admin/industries" class="small">← Industries</a>
+                <h1>@(Id is null ? "New industry" : model.Name)</h1>
+            </div>
+            <div class="actions">
+                @if (Id is { } id)
+                {
+                    <PreviewLinkPanel ContentType="@ContentTypes.Industry" ContentId="id" Path="@($"/industries/{savedSlug}")" />
+                }
+                @if (Id is not null && model.IsPublished)
+                {
+                    <a class="btn btn-secondary btn-sm" href="industries/@savedSlug" target="_blank">View on site ↗</a>
+                }
+            </div>
+        </div>
+
+        @if (message is not null)
+        {
+            <div class="alert @(ok ? "alert-ok" : "alert-error")" role="status">@message</div>
+        }
+
+        <div class="admin-panel admin-form">
+            <div class="admin-grid">
+                <label>Name <input @bind="model.Name" maxlength="80" placeholder="Schools" /></label>
+                <label>Address (industries/…) <input @bind="model.Slug" maxlength="80" placeholder="schools" /></label>
+                <label>Display order <input type="number" @bind="model.DisplayOrder" /></label>
+                <label class="wide">Summary <textarea rows="2" @bind="model.Summary" maxlength="300"></textarea></label>
+            </div>
+        </div>
+
+        <div class="admin-panel admin-form">
+            <h2>Recommended products</h2>
+            <div class="check-grid">
+                @foreach (var p in products)
+                {
+                    <label class="check">
+                        <input type="checkbox" checked="@model.ProductSlugs.Contains(p.Slug)" @onchange="e => Toggle(p.Slug, (bool)e.Value!)" /> @p.Name
+                    </label>
+                }
+            </div>
+        </div>
+
+        <div class="admin-panel admin-form">
+            <RichTextEditor Label="Challenges in this sector" @bind-Value="model.ChallengesHtml" />
+            <div style="height:14px"></div>
+            <RichTextEditor Label="How LlanSys helps" @bind-Value="model.HowWeHelpHtml" />
+        </div>
+
+        <div class="admin-panel admin-form">
+            <h2>Images</h2>
+            <p class="muted small">The first image is shown at the top of the page.</p>
+            @if (model.Images.Count < Industry.MaxImages)
+            {
+                <ImageUpload Profile="ImageProfile.Photo" Multiple="true" MaxFiles="@(Industry.MaxImages - model.Images.Count)" UploadedBy="@actor" OnUploaded="AddImage" />
+            }
+            @foreach (var image in model.Images)
+            {
+                <div class="image-row">
+                    <img src="@image.Url" alt="" width="120" />
+                    <div class="admin-grid" style="flex:1">
+                        <label>Description for screen readers (alt text) <input @bind="image.Alt" maxlength="200" /></label>
+                        <label>Caption (optional) <input @bind="image.Caption" maxlength="200" /></label>
+                    </div>
+                    <button class="btn btn-sm btn-secondary" @onclick="() => model.Images.Remove(image)">Remove</button>
+                </div>
+            }
+        </div>
+
+        <div class="admin-panel admin-form">
+            <label class="check"><input type="checkbox" @bind="model.IsPublished" /> Published on the website</label>
+            <label>Note for the edit history (optional) <input @bind="note" maxlength="120" /></label>
+        </div>
+
+        <div class="save-bar">
+            <button class="btn btn-primary" @onclick="SaveAsync">Save</button>
+            @if (Id is not null)
+            {
+                <button class="btn btn-secondary" @onclick="DeleteAsync">Delete</button>
+            }
+        </div>
+
+        <ContentHistoryPanel ContentType="@ContentTypes.Industry" ContentId="Id" Refresh="refresh" OnRestore="RestoreAsync" />
+    }
+</StaffErrorBoundary>
+
+@code {
+    [Parameter] public Guid? Id { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private IndustryModel? model;
+    private IReadOnlyList<ProductCard> products = [];
+    private string actor = string.Empty;
+    private string savedSlug = string.Empty;
+    private string? note;
+    private bool notFound;
+    private string? message;
+    private bool ok;
+    private int refresh;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        actor = (await AuthState).User.Identity?.Name ?? "unknown";
+        products = await ProductsQuery.HandleAsync(CancellationToken.None);
+        if (Id is { } id)
+        {
+            model = await Operations.LoadAsync(id, CancellationToken.None);
+            notFound = model is null;
+            savedSlug = model?.Slug ?? string.Empty;
+        }
+        else
+        {
+            model = new IndustryModel { DisplayOrder = 100 };
+        }
+    }
+
+    private void Toggle(string slug, bool selected)
+    {
+        model!.ProductSlugs.Remove(slug);
+        if (selected)
+        {
+            model.ProductSlugs.Add(slug);
+        }
+    }
+
+    private void AddImage(UploadedImage image) => model!.Images.Add(new ContentImageRow { MediaId = image.Id, Url = image.Url });
+
+    private async Task SaveAsync()
+    {
+        var response = await Operations.SaveAsync(model!, actor, string.IsNullOrWhiteSpace(note) ? null : note.Trim(), CancellationToken.None);
+        ok = response.IsSuccess;
+        message = response.Message;
+        if (ok && Id is null)
+        {
+            Navigation.NavigateTo($"admin/industries/{response.Data}");
+        }
+        else if (ok)
+        {
+            note = null;
+            model = await Operations.LoadAsync(Id!.Value, CancellationToken.None);
+            savedSlug = model?.Slug ?? savedSlug;
+            refresh++;
+        }
+    }
+
+    private async Task RestoreAsync(int number)
+    {
+        var old = await Operations.LoadRevisionAsync(Id!.Value, number, CancellationToken.None);
+        if (old is null)
+        {
+            ok = false;
+            message = "That version is no longer available.";
+            return;
+        }
+
+        model = old;
+        note = $"Restored v{number}";
+        ok = true;
+        message = $"Version {number} is loaded into the editor. Check it, then Save to make it the current version.";
+    }
+
+    private async Task DeleteAsync()
+    {
+        await Operations.DeleteAsync(Id!.Value, CancellationToken.None);
+        Navigation.NavigateTo("admin/industries");
+    }
+}

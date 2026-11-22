@@ -1,3 +1,4 @@
+using LlanSys.Web.Application.Features.Blog.Public.GetBlog;
 using LlanSys.Web.Application.Extensions;
 using LlanSys.Web.Infrastructure.Features.Captcha;
 using LlanSys.Web.Infrastructure.Features.Email;
@@ -106,6 +107,7 @@ app.MapAccountEndpoints();
 app.MapCspReportEndpoint();
 app.MapMediaEndpoint();
 app.MapSeoEndpoints();
+app.MapBlogFeed();
 app.MapShareImageEndpoints();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

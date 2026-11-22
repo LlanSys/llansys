@@ -1,0 +1,33 @@
+@inject PreviewLinks Links
+@inject NavigationManager Navigation
+
+@* Creates an expiring link to the saved draft, for reviewers who have no staff account. *@
+<div class="preview-link">
+    <button type="button" class="btn btn-secondary btn-sm" @onclick="Create">@(url is null ? "Preview link" : "New preview link")</button>
+    @if (url is not null)
+    {
+        <label class="small">
+            Anyone with this link can see the saved version until @expires (unsaved edits are not shown).
+            <input readonly value="@url" onfocus="this.select()" />
+        </label>
+        <a class="small" href="@url" target="_blank">Open preview ↗</a>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string ContentType { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public Guid ContentId { get; set; }
+
+    /// <summary>The page's public path, e.g. /blog/my-post.</summary>
+    [Parameter, EditorRequired] public string Path { get; set; } = string.Empty;
+
+    private string? url;
+    private string? expires;
+
+    private void Create()
+    {
+        url = Navigation.ToAbsoluteUri(Links.Create(ContentType, ContentId, Path)).ToString();
+        expires = DateTimeOffset.Now.Add(Links.Lifetime).ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+    }
+}

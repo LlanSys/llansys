@@ -1,0 +1,45 @@
+@page "/industries"
+@inject GetIndustries Query
+
+<SeoMetadata Title="Industries | LlanSys" Description="Software for Kenyan schools, Saccos, retailers, insurers, hospitals and pharmacies."
+             Robots="@(cards.Count == 0 ? "noindex" : null)" />
+
+<section class="page-hero">
+    <div class="container narrow">
+        <p class="eyebrow">Industries</p>
+        <h1>Built for the way your sector works</h1>
+        <p class="lead">Find the LlanSys products that fit your organisation.</p>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        @if (cards.Count == 0)
+        {
+            <ComingSoon What="Industry pages" />
+        }
+        else
+        {
+            <div class="product-grid">
+                @foreach (var c in cards)
+                {
+                    <a class="product-card" href="industries/@c.Slug">
+                        @if (c.ImageUrl is not null)
+                        {
+                            <img src="@c.ImageUrl" alt="@c.ImageAlt" loading="lazy" style="width:100%;border-radius:8px" />
+                        }
+                        <span class="product-name">@c.Name</span>
+                        <span class="product-summary">@c.Summary</span>
+                        <span class="product-link">See how we help →</span>
+                    </a>
+                }
+            </div>
+        }
+    </div>
+</section>
+
+@code {
+    private IReadOnlyList<IndustryCard> cards = [];
+
+    protected override async Task OnInitializedAsync() => cards = await Query.ListAsync(CancellationToken.None);
+}

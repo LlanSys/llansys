@@ -67,7 +67,7 @@ public sealed class RedirectMiddleware(RequestDelegate next)
 {
     public async Task InvokeAsync(HttpContext context, Redirects redirects)
     {
-        if (HttpMethods.IsGet(context.Request.Method) && context.Request.Path.StartsWithSegments("/case-studies")
+        if (HttpMethods.IsGet(context.Request.Method) && MayHaveMoved(context.Request.Path)
             && await redirects.FindAsync(context.Request.Path.Value!, context.RequestAborted) is { } target)
         {
             context.Response.Redirect(target + context.Request.QueryString, permanent: true);
@@ -75,5 +75,11 @@ public sealed class RedirectMiddleware(RequestDelegate next)
         }
 
         await next(context);
+    }
+
+    /// <summary>Only content whose address can be renamed is looked up, so other requests skip the cache entirely.</summary>
+    private static bool MayHaveMoved(PathString path)
+    {
+        return path.StartsWithSegments("/case-studies") || path.StartsWithSegments("/blog") || path.StartsWithSegments("/industries");
     }
 }

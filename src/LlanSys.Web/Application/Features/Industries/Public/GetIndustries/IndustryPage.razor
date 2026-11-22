@@ -1,0 +1,116 @@
+@page "/industries/{Slug}"
+@using LlanSys.Web.Application.Features.Seo.Common
+@using LlanSys.Web.Domain.Features.Industries
+@inject GetIndustries Query
+@inject GetProducts ProductsQuery
+@inject IConfiguration Configuration
+@inject NavigationManager Navigation
+
+@if (industry is not null)
+{
+    <SeoMetadata Title="@($"{industry.Name} | LlanSys")" Description="@industry.Summary"
+                 CanonicalPath="@($"/industries/{industry.Slug}")"
+                 Robots="@(isPreview ? "noindex, nofollow" : null)"
+                 ImagePath="@(isPreview ? "/og/site.png" : $"/og/industry/{industry.Slug}.png")" StructuredData="schema" />
+
+    @if (isPreview)
+    {
+        <PreviewBanner IsPublished="industry.IsPublished" />
+    }
+
+    <section class="page-hero">
+        <div class="container narrow">
+            <p class="eyebrow"><a href="industries">Industries</a></p>
+            <h1>@industry.Name</h1>
+            <p class="lead">@industry.Summary</p>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="container narrow">
+            @if (industry.Images.FirstOrDefault() is { } hero)
+            {
+                <figure class="cover">
+                    <img src="@hero.Url" alt="@hero.Alt" />
+                    @if (hero.Caption is not null)
+                    {
+                        <figcaption>@hero.Caption</figcaption>
+                    }
+                </figure>
+            }
+            @if (industry.ChallengesHtml is not null)
+            {
+                <h2>The challenges</h2>
+                <RichContent Html="@industry.ChallengesHtml" />
+            }
+            @if (industry.HowWeHelpHtml is not null)
+            {
+                <h2>How LlanSys helps</h2>
+                <RichContent Html="@industry.HowWeHelpHtml" />
+            }
+        </div>
+    </section>
+
+    @if (products.Count > 0)
+    {
+        <section class="section alt">
+            <div class="container">
+                <h2>Recommended for @industry.Name.ToLowerInvariant()</h2>
+                <ProductGrid Products="products" />
+            </div>
+        </section>
+    }
+
+    @if (industry.Images.Count > 1)
+    {
+        <section class="section">
+            <div class="container">
+                <div class="gallery">
+                    @foreach (var image in industry.Images.Skip(1))
+                    {
+                        <figure>
+                            <img src="@image.Url" alt="@image.Alt" loading="lazy" />
+                            @if (image.Caption is not null)
+                            {
+                                <figcaption>@image.Caption</figcaption>
+                            }
+                        </figure>
+                    }
+                </div>
+            </div>
+        </section>
+    }
+
+    <CtaBand />
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = string.Empty;
+
+    [SupplyParameterFromQuery(Name = "preview")] public string? Preview { get; set; }
+
+    private Industry? industry;
+    private bool isPreview;
+    private IReadOnlyList<ProductCard> products = [];
+    private IReadOnlyList<object> schema = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var found = await Query.IndustryAsync(Slug, Preview, CancellationToken.None);
+        if (found is null)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        (industry, isPreview) = found.Value;
+        var all = await ProductsQuery.HandleAsync(CancellationToken.None);
+        products = [.. industry.ProductSlugs.Select(s => all.FirstOrDefault(p => p.Slug == s)).OfType<ProductCard>()];
+
+        if (!isPreview)
+        {
+            var origin = SchemaOrg.Origin(Configuration);
+            schema = [SchemaOrg.Breadcrumbs(origin, ("Home", "/"), ("Industries", "/industries"), (industry.Name, $"/industries/{industry.Slug}"))];
+        }
+    }
+}

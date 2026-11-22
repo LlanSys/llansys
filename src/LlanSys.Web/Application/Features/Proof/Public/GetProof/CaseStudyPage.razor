@@ -7,7 +7,14 @@
 @if (study is not null)
 {
     <SeoMetadata Title="@($"{study.Title} | LlanSys case study")" Description="@study.Summary" OgType="article"
-                 ImagePath="@($"/og/case-study/{study.Slug}.png")" StructuredData="schema" />
+                 CanonicalPath="@($"/case-studies/{study.Slug}")"
+                 Robots="@(isPreview ? "noindex, nofollow" : null)"
+                 ImagePath="@(isPreview ? "/og/site.png" : $"/og/case-study/{study.Slug}.png")" StructuredData="schema" />
+
+    @if (isPreview)
+    {
+        <PreviewBanner IsPublished="study.IsPublished" />
+    }
 
     <section class="page-hero">
         <div class="container narrow">
@@ -63,13 +70,17 @@
 @code {
     [Parameter] public string Slug { get; set; } = string.Empty;
 
+    [SupplyParameterFromQuery(Name = "preview")] public string? Preview { get; set; }
+
     private LlanSys.Web.Domain.Features.Proof.CaseStudy? study;
+    private bool isPreview;
     private IReadOnlyList<object> schema = [];
 
     protected override async Task OnInitializedAsync()
     {
-        study = await Query.CaseStudyAsync(Slug, CancellationToken.None);
-        if (study is not null)
+        var found = await Query.CaseStudyAsync(Slug, Preview, CancellationToken.None);
+        (study, isPreview) = found is { } f ? (f.Study, f.IsPreview) : (null, false);
+        if (study is not null && !isPreview)
         {
             var origin = SchemaOrg.Origin(Configuration);
             schema = [SchemaOrg.Article(origin, study), SchemaOrg.Breadcrumbs(origin, ("Home", "/"), ("Case studies", "/case-studies"), (study.Title, $"/case-studies/{study.Slug}"))];

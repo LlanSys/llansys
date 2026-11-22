@@ -1,4 +1,7 @@
+using LlanSys.Web.Domain.Features.Blog;
 using LlanSys.Web.Domain.Features.Company;
+using LlanSys.Web.Domain.Features.Content;
+using LlanSys.Web.Domain.Features.Industries;
 using LlanSys.Web.Domain.Features.Leads;
 using LlanSys.Web.Domain.Features.Legal;
 using LlanSys.Web.Domain.Features.Media;
@@ -41,6 +44,12 @@ public sealed class ApplicationDBContext(DbContextOptions<ApplicationDBContext> 
     public DbSet<CaseStudy> CaseStudies => Set<CaseStudy>();
 
     public DbSet<PageRedirect> PageRedirects => Set<PageRedirect>();
+
+    public DbSet<BlogPost> BlogPosts => Set<BlogPost>();
+
+    public DbSet<Industry> Industries => Set<Industry>();
+
+    public DbSet<ContentRevision> ContentRevisions => Set<ContentRevision>();
 
     /// <summary>ASP.NET Core data protection keys (cookies, antiforgery, form tokens) when DataProtection:Store is Database.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();

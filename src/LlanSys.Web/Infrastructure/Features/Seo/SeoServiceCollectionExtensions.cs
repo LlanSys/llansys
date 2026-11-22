@@ -60,6 +60,32 @@ public static class SeoServiceCollectionExtensions
                     ? (IResult)Results.NotFound()
                     : Png(cache, Key("case", c.Title, c.Organisation), () => renderer.Render(c.Title, $"Case study · {c.Organisation}", "#0d9488", Host(configuration)));
             });
+
+        endpoints.MapGet(
+            "/og/blog/{slug}.png",
+            async (string slug, ShareImageRenderer renderer, IMemoryCache cache, IConfiguration configuration, IDbContextFactory<ApplicationDBContext> contexts, CancellationToken cancellationToken) =>
+            {
+                await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+                var p = await db.BlogPosts.AsNoTracking().Where(x => x.Slug == slug && x.IsPublished)
+                    .Select(x => new { x.Title, x.Summary })
+                    .SingleOrDefaultAsync(cancellationToken);
+                return p is null
+                    ? (IResult)Results.NotFound()
+                    : Png(cache, Key("blog", p.Title, p.Summary), () => renderer.Render(p.Title, p.Summary, "#7c3aed", Host(configuration)));
+            });
+
+        endpoints.MapGet(
+            "/og/industry/{slug}.png",
+            async (string slug, ShareImageRenderer renderer, IMemoryCache cache, IConfiguration configuration, IDbContextFactory<ApplicationDBContext> contexts, CancellationToken cancellationToken) =>
+            {
+                await using var db = await contexts.CreateDbContextAsync(cancellationToken);
+                var i = await db.Industries.AsNoTracking().Where(x => x.Slug == slug && x.IsPublished)
+                    .Select(x => new { x.Name, x.Summary })
+                    .SingleOrDefaultAsync(cancellationToken);
+                return i is null
+                    ? (IResult)Results.NotFound()
+                    : Png(cache, Key("industry", i.Name, i.Summary), () => renderer.Render($"LlanSys for {i.Name.ToLowerInvariant()}", i.Summary, "#ea580c", Host(configuration)));
+            });
     }
 
     /// <summary>The public domain shown on share images, from PublicSite:PublicOrigin (e.g. www.example.co.ke).</summary>

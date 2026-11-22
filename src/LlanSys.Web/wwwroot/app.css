@@ -286,3 +286,17 @@ button.link { background: none; border: 0; padding: 0; color: var(--brand); font
 .footer-contact .social-links { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
 .footer-contact .social-links a { display: inline; }
 .contact-card p { margin-bottom: 12px; }
+
+/* Blog, industries, previews and edit history (phase 7) */
+.tag-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 24px; }
+.tag { font-size: .8rem; padding: 4px 12px; border-radius: 999px; background: #f1f5f9; color: var(--ink-soft); text-decoration: none; }
+.tag:hover, .tag.active { background: var(--brand); color: #fff; }
+.pager { display: flex; justify-content: center; align-items: center; gap: 20px; margin-top: 32px; }
+.cover { margin: 0 0 28px; }
+.cover img { width: 100%; border-radius: 10px; }
+.cover figcaption, .gallery figcaption { font-size: .85rem; color: var(--ink-soft); margin-top: 6px; }
+.preview-banner { background: #fef3c7; color: #92400e; border-bottom: 1px solid #fcd34d; padding: 10px 16px; text-align: center; font-size: .9rem; }
+.admin-head .actions { margin: 0; align-items: flex-start; }
+.preview-link { display: flex; flex-direction: column; gap: 6px; max-width: 420px; }
+.preview-link input { width: 100%; font-size: .8rem; }
+.check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px 16px; }

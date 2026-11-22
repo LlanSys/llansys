@@ -1,5 +1,7 @@
+using LlanSys.Web.Application.Features.Content.Common;
 using LlanSys.Web.Application.Features.Media.Common;
 using LlanSys.Web.Application.Features.Seo.Common;
+using LlanSys.Web.Domain.Features.Content;
 using LlanSys.Web.Domain.Features.Products;
 using LlanSys.Web.Domain.Features.Proof;
 using LlanSys.Web.Persistence.DataContext;
@@ -167,7 +169,7 @@ public sealed class CaseStudyModel
 }
 
 /// <summary>Testimonials and case studies. Nothing can be published until the customer's consent is recorded.</summary>
-public sealed class EditProof(IDbContextFactory<ApplicationDBContext> contextFactory, TimeProvider clock, Redirects redirects)
+public sealed class EditProof(IDbContextFactory<ApplicationDBContext> contextFactory, TimeProvider clock, Redirects redirects, ContentHistory history)
 {
     private const string NoConsent = "Record the customer's written consent before publishing.";
 
@@ -292,7 +294,27 @@ public sealed class EditProof(IDbContextFactory<ApplicationDBContext> contextFac
         };
     }
 
-    public async Task<AppResponse<Guid>> SaveCaseStudyAsync(CaseStudyModel model, string actor, CancellationToken cancellationToken)
+    /// <summary>An earlier version, ready to be saved over the current one. Consent is never restored from history.</summary>
+    public async Task<CaseStudyModel?> LoadCaseStudyRevisionAsync(Guid id, int number, CancellationToken cancellationToken)
+    {
+        var current = await LoadCaseStudyAsync(id, cancellationToken);
+        var old = await history.LoadAsync<CaseStudyModel>(ContentTypes.CaseStudy, id, number, cancellationToken);
+        if (current is null || old is null)
+        {
+            return null;
+        }
+
+        old.Id = id;
+        old.Version = current.Version;
+        old.ConsentReceived = current.ConsentReceived;
+        old.ConsentNote = current.ConsentNote;
+        old.ConsentRecordedBy = current.ConsentRecordedBy;
+        old.ConsentRecordedAt = current.ConsentRecordedAt;
+        old.IsPublished = old.IsPublished && current.ConsentReceived;
+        return old;
+    }
+
+    public async Task<AppResponse<Guid>> SaveCaseStudyAsync(CaseStudyModel model, string actor, CancellationToken cancellationToken, string? note = null)
     {
         var problem = ValidateCaseStudy(model);
         if (problem is not null)
@@ -366,6 +388,11 @@ public sealed class EditProof(IDbContextFactory<ApplicationDBContext> contextFac
             redirects.Invalidate();
         }
 
+        if (saved.IsSuccess && await LoadCaseStudyAsync(item.Id, cancellationToken) is { } snapshot)
+        {
+            await history.RecordAsync(ContentTypes.CaseStudy, item.Id, snapshot, snapshot.Title, note ?? (item.IsPublished ? "Published" : "Draft"), actor, cancellationToken);
+        }
+
         return saved.IsSuccess ? AppResponses.Success(item.Id, "Saved.") : AppResponses.Failure<Guid>(saved.Error!);
     }
 
@@ -376,6 +403,7 @@ public sealed class EditProof(IDbContextFactory<ApplicationDBContext> contextFac
         {
             db.CaseStudies.Remove(item);
             await MediaUploads.ReleaseAllAsync(db, MediaOwners.CaseStudy, id, clock.GetUtcNow(), cancellationToken);
+            await ContentHistory.DeleteAllAsync(db, ContentTypes.CaseStudy, id, cancellationToken);
         }
 
         return await SaveAsync(db, cancellationToken);

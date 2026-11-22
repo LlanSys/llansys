@@ -1,0 +1,100 @@
+@page "/blog"
+@using System.Globalization
+@inject GetBlog Query
+
+<SeoMetadata Title="@(Tag is null ? "Blog | LlanSys" : $"{Tag} | LlanSys blog")"
+             Description="Guides and news on running schools, Saccos, shops, clinics and pharmacies with LlanSys software."
+             CanonicalPath="@CanonicalPath"
+             Robots="@(data is null || data.Posts.Count == 0 ? "noindex" : null)" />
+
+<section class="page-hero">
+    <div class="container narrow">
+        <p class="eyebrow">Blog</p>
+        <h1>@(Tag is null ? "Notes from LlanSys" : $"Posts tagged “{Tag}”")</h1>
+        <p class="lead">Practical guides, product news and lessons from the organisations we work with.</p>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        @if (data is null || data.Posts.Count == 0)
+        {
+            @if (Tag is null)
+            {
+                <ComingSoon What="The blog" />
+            }
+            else
+            {
+                <p>No posts with that tag. <a href="blog">See all posts</a>.</p>
+            }
+        }
+        else
+        {
+            @if (data.AllTags.Count > 0)
+            {
+                <nav class="tag-list" aria-label="Topics">
+                    <a href="blog" class="tag @(Tag is null ? "active" : "")">All</a>
+                    @foreach (var t in data.AllTags)
+                    {
+                        <a href="blog?tag=@Uri.EscapeDataString(t)" class="tag @(t == Tag ? "active" : "")">@t</a>
+                    }
+                </nav>
+            }
+
+            <div class="product-grid">
+                @foreach (var p in data.Posts)
+                {
+                    <a class="product-card" href="blog/@p.Slug">
+                        @if (p.CoverUrl is not null)
+                        {
+                            <img src="@p.CoverUrl" alt="@p.CoverAlt" loading="lazy" style="width:100%;border-radius:8px" />
+                        }
+                        <span class="product-name">@p.Title</span>
+                        <span class="product-tagline">@p.PublishedAt.ToString("d MMMM yyyy", CultureInfo.InvariantCulture) · @p.AuthorName</span>
+                        <span class="product-summary">@p.Summary</span>
+                        <span class="product-link">Read →</span>
+                    </a>
+                }
+            </div>
+
+            @if (data.PageCount > 1)
+            {
+                <nav class="pager" aria-label="Pages">
+                    @if (data.Page > 1)
+                    {
+                        <a href="@PageHref(data.Page - 1)" rel="prev">← Newer</a>
+                    }
+                    <span>Page @data.Page of @data.PageCount</span>
+                    @if (data.Page < data.PageCount)
+                    {
+                        <a href="@PageHref(data.Page + 1)" rel="next">Older →</a>
+                    }
+                </nav>
+            }
+
+            <p class="small muted" style="margin-top:24px"><a href="blog/feed.xml">RSS feed</a></p>
+        }
+    </div>
+</section>
+
+@code {
+    [SupplyParameterFromQuery(Name = "tag")] public string? Tag { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")] public int? PageNumber { get; set; }
+
+    private BlogPage? data;
+
+    private string CanonicalPath => Tag is null ? (PageNumber > 1 ? $"/blog?page={PageNumber}" : "/blog") : $"/blog?tag={Uri.EscapeDataString(Tag)}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        Tag = string.IsNullOrWhiteSpace(Tag) ? null : LlanSys.Web.Domain.Features.Blog.BlogPost.NormaliseTag(Tag);
+        data = await Query.ListAsync(Tag, PageNumber ?? 1, CancellationToken.None);
+    }
+
+    private string PageHref(int page)
+    {
+        var tag = Tag is null ? "" : $"tag={Uri.EscapeDataString(Tag)}&";
+        return $"blog?{tag}page={page}";
+    }
+}

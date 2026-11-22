@@ -10,6 +10,7 @@ public static class StaffPermissions
 
     public const string ProductsEdit = "products.edit";
     public const string ContentEdit = "content.edit";
+    public const string BlogWrite = "blog.write";
     public const string LeadsManage = "leads.manage";
     public const string TrialsManage = "trials.manage";
     public const string EmailManage = "email.manage";
@@ -23,7 +24,8 @@ public static class StaffPermissions
     } =
     [
         new(ProductsEdit, "Content", "Edit products, pricing, FAQs and screenshots"),
-        new(ContentEdit, "Content", "Edit company details, About page, team, legal pages, testimonials and case studies"),
+        new(ContentEdit, "Content", "Edit company details, About page, team, legal pages, industries, testimonials and case studies"),
+        new(BlogWrite, "Content", "Write, publish and delete blog posts"),
         new(LeadsManage, "Leads", "Work the inbox (enquiries, support, partners, demos, privacy requests)"),
         new(TrialsManage, "Leads", "Work trial requests"),
         new(EmailManage, "Leads", "See email delivery and retry failed emails"),
@@ -53,7 +55,7 @@ public static class BuiltInRoles
     } = new Dictionary<string, string[]>
     {
         [Admin] = [.. StaffPermissions.All.Select(p => p.Key)],
-        [Editor] = [StaffPermissions.ProductsEdit, StaffPermissions.ContentEdit],
+        [Editor] = [StaffPermissions.ProductsEdit, StaffPermissions.ContentEdit, StaffPermissions.BlogWrite],
         [Sales] = [StaffPermissions.LeadsManage, StaffPermissions.TrialsManage, StaffPermissions.EmailManage]
     };
 

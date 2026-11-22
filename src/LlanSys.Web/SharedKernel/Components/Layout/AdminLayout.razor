@@ -13,7 +13,11 @@
                 <NavLink href="admin/company">Company &amp; About</NavLink>
                 <NavLink href="admin/testimonials">Testimonials</NavLink>
                 <NavLink href="admin/case-studies">Case studies</NavLink>
+                <NavLink href="admin/industries">Industries</NavLink>
                 <NavLink href="admin/legal">Legal pages</NavLink>
+            </AuthorizeView>
+            <AuthorizeView Policy="@StaffPolicies.WriteBlog">
+                <NavLink href="admin/blog">Blog</NavLink>
             </AuthorizeView>
             <AuthorizeView Policy="@StaffPolicies.ManageLeads">
                 <NavLink href="admin/leads">Inbox</NavLink>

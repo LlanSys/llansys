@@ -1,0 +1,41 @@
+@page "/admin/blog"
+@layout AdminLayout
+@attribute [Authorize(Policy = StaffPolicies.WriteBlog)]
+@using System.Globalization
+@using LlanSys.Web.Infrastructure.Features.Identity
+@inject EditBlog Operations
+
+<PageTitle>Blog | LlanSys admin</PageTitle>
+
+<div class="admin-head">
+    <h1>Blog</h1>
+    <a class="btn btn-primary btn-sm" href="admin/blog/new">+ New post</a>
+</div>
+
+@if (rows.Count == 0)
+{
+    <div class="admin-panel"><p class="muted">No posts yet. The website shows "Coming soon" on /blog until one is published.</p></div>
+}
+else
+{
+    <table class="admin-table">
+        <thead><tr><th>Post</th><th>Published</th><th>Last saved</th><th>Status</th></tr></thead>
+        <tbody>
+            @foreach (var r in rows)
+            {
+                <tr>
+                    <td><a href="admin/blog/@r.Id"><strong>@r.Title</strong></a><br /><span class="muted small">/blog/@r.Slug</span></td>
+                    <td>@(r.PublishedAt?.ToLocalTime().ToString("d MMM yyyy", CultureInfo.InvariantCulture) ?? "—")</td>
+                    <td>@r.UpdatedAt.ToLocalTime().ToString("d MMM yyyy HH:mm", CultureInfo.InvariantCulture)</td>
+                    <td><span class="pill @(r.IsPublished ? "good" : "warn")">@(r.IsPublished ? "Published" : "Draft")</span></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private IReadOnlyList<BlogPostRow> rows = [];
+
+    protected override async Task OnInitializedAsync() => rows = await Operations.ListAsync(CancellationToken.None);
+}
