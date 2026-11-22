@@ -24,6 +24,8 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.SeoDescription).HasMaxLength(170);
         builder.Property(p => p.Status).HasConversion<string>().HasMaxLength(20);
         builder.Property(p => p.Publication).HasConversion<string>().HasMaxLength(20);
+        builder.Property(p => p.LiveDemoUrl).HasMaxLength(300);
+        builder.Property(p => p.LiveDemoNote).HasMaxLength(200);
         builder.Property(p => p.Version).IsRowVersion();
 
         builder.Property(p => p.Features).HasColumnType("jsonb");

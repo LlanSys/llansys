@@ -3,11 +3,13 @@
 @rendermode InteractiveServer
 @attribute [Authorize(Policy = StaffPolicies.ManageTrials)]
 @using System.Globalization
+@using LlanSys.Web.Application.Features.Trials.Admin.ProvisionTrial
 @using LlanSys.Web.Application.Features.Trials.Admin.TransitionTrial
 @using LlanSys.Web.Domain.Features.Trials
 @using LlanSys.Web.Infrastructure.Features.Identity
 @inject GetTrialRequests Query
 @inject TransitionTrial Transition
+@inject ProvisionTrial Provision
 
 <PageTitle>Trial requests | LlanSys admin</PageTitle>
 
@@ -64,14 +66,61 @@ else
                             {
                                 <br /><span class="muted small">by @row.StatusChangedBy</span>
                             }
+                            @if (row.TrialEndsAt is { } ends)
+                            {
+                                <br /><span class="small">Ends @ends.ToLocalTime().ToString("d MMM yyyy", CultureInfo.InvariantCulture)</span>
+                            }
+                            @if (row.AccessUrl is not null)
+                            {
+                                <br /><a class="small" href="@row.AccessUrl" target="_blank" rel="noopener noreferrer">Sign-in link ↗</a>
+                            }
                         </td>
                         <td>
-                            @foreach (var next in TrialPipeline.NextSteps(row.Status))
+                            @if (CanProvision(row))
+                            {
+                                <button class="btn btn-sm btn-primary" style="margin:0 4px 4px 0" @onclick="() => OpenProvision(row)">Provision…</button>
+                            }
+                            @foreach (var next in TrialPipeline.NextSteps(row.Status).Where(s => s != TrialStatus.Provisioned))
                             {
                                 <button class="btn btn-sm btn-secondary" style="margin:0 4px 4px 0" @onclick="() => MoveAsync(row, next)">@next</button>
                             }
                         </td>
                     </tr>
+                    @if (provisioning?.Id == row.Id)
+                    {
+                        <tr>
+                            <td colspan="7">
+                                <div class="admin-panel admin-form" style="margin:0">
+                                    <h2>Provision @row.ProductName for @row.CompanyName</h2>
+                                    @if (row.ProvisioningError is not null)
+                                    {
+                                        <div class="alert alert-error">Last attempt failed: @row.ProvisioningError</div>
+                                    }
+                                    @if (Provision.UsesApi(row.ProductSlug))
+                                    {
+                                        <p class="small muted">@row.ProductName creates trial accounts automatically. The customer is emailed their sign-in link when it succeeds; retrying is safe.</p>
+                                        <div class="actions" style="margin:8px 0">
+                                            <button class="btn btn-primary btn-sm" disabled="@busy" @onclick="() => ProvisionViaApiAsync(row)">@(busy ? "Creating account…" : "Create trial account")</button>
+                                            <button class="btn btn-secondary btn-sm" @onclick="() => provisioning = null">Cancel</button>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <p class="small muted">Create the account in @row.ProductName first, then paste the customer's sign-in link. Never paste a password: the product should let the customer set their own.</p>
+                                        <div class="admin-grid">
+                                            <label class="wide">Sign-in link (https://…) <input @bind="accessUrl" maxlength="500" placeholder="https://..." /></label>
+                                            <label>Trial length (days) <input type="number" min="1" max="90" @bind="trialDays" /></label>
+                                            <label>Account id in the product (optional) <input @bind="reference" maxlength="120" /></label>
+                                        </div>
+                                        <div class="actions" style="margin:8px 0">
+                                            <button class="btn btn-primary btn-sm" disabled="@busy" @onclick="() => ProvisionManuallyAsync(row)">Mark provisioned and email the customer</button>
+                                            <button class="btn btn-secondary btn-sm" @onclick="() => provisioning = null">Cancel</button>
+                                        </div>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
                 }
             </tbody>
         </table>
@@ -87,6 +136,11 @@ else
     private bool openOnly = true;
     private string? message;
     private bool ok;
+    private TrialRequestRow? provisioning;
+    private string? accessUrl;
+    private int trialDays;
+    private string? reference;
+    private bool busy;
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
@@ -107,6 +161,41 @@ else
         ok = response.IsSuccess;
         message = ok ? $"{row.CompanyName}: {response.Message}" : response.Message;
         await LoadAsync();
+    }
+
+    private static bool CanProvision(TrialRequestRow row) => row.Status == TrialStatus.Qualified && row.Source == TrialSource.Trial;
+
+    private void OpenProvision(TrialRequestRow row)
+    {
+        provisioning = row;
+        accessUrl = null;
+        reference = null;
+        trialDays = Provision.DefaultDays(row.ProductSlug);
+    }
+
+    private async Task ProvisionManuallyAsync(TrialRequestRow row)
+    {
+        busy = true;
+        var actor = (await AuthState).User.Identity?.Name ?? "unknown";
+        var response = await Provision.ManualAsync(new(row.Id, row.Version, accessUrl ?? string.Empty, trialDays, reference), actor, CancellationToken.None);
+        await FinishAsync(response);
+    }
+
+    private async Task ProvisionViaApiAsync(TrialRequestRow row)
+    {
+        busy = true;
+        var actor = (await AuthState).User.Identity?.Name ?? "unknown";
+        var response = await Provision.ViaApiAsync(row.Id, row.Version, actor, CancellationToken.None);
+        await FinishAsync(response);
+    }
+
+    private async Task FinishAsync(LlanSys.Web.SharedKernel.Responses.AppResponse<bool> response)
+    {
+        busy = false;
+        ok = response.IsSuccess;
+        message = response.Message;
+        await LoadAsync();
+        provisioning = ok ? null : rows.FirstOrDefault(r => r.Id == provisioning?.Id);
     }
 
     private static string SizeLabel(OrganisationSize size) => size switch

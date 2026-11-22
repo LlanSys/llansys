@@ -88,6 +88,8 @@ else if (model is not null)
                         }
                     </InputSelect>
                 </label>
+                <label class="wide">Live demo link (hosted demo of the real product, optional) <InputText @bind-Value="model.LiveDemoUrl" placeholder="https://demo.llaned.example" /></label>
+                <label class="wide">Live demo note (public, e.g. the shared demo sign-in) <InputText @bind-Value="model.LiveDemoNote" /></label>
                 <label class="check">
                     <InputCheckbox @bind-Value="model.TrialEnabled" disabled="@(model.Status == ProductStatus.ComingSoon)" />
                     Offer free trial @(model.Status == ProductStatus.ComingSoon ? "(not for coming-soon products)" : null)

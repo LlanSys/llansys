@@ -29,7 +29,11 @@
                     }
                     @if (product.DemoKey is not null)
                     {
-                        <a class="btn btn-secondary" href="#demo">Try the live demo</a>
+                        <a class="btn btn-secondary" href="#demo">Try the demo</a>
+                    }
+                    @if (product.LiveDemoUrl is not null)
+                    {
+                        <a class="btn btn-secondary" href="@product.LiveDemoUrl" target="_blank" rel="noopener noreferrer">Open the live demo ↗</a>
                     }
                 </div>
                 <p class="audience">Built for: @product.Audience</p>
@@ -90,6 +94,16 @@
                     <h2>See it working</h2>
                     <p class="muted">A short interactive demo with sample data — nothing you do here is saved.</p>
                     <DemoHost DemoKey="@product.DemoKey" ProductSlug="@product.Slug" />
+                    @if (product.LiveDemoUrl is not null)
+                    {
+                        <p class="live-demo">
+                            Want the full product? <a href="@product.LiveDemoUrl" target="_blank" rel="noopener noreferrer">Open the live @product.Name demo ↗</a>
+                            @if (product.LiveDemoNote is not null)
+                            {
+                                <span class="muted small">· @product.LiveDemoNote</span>
+                            }
+                        </p>
+                    }
                 </div>
             </section>
         }

@@ -712,6 +712,14 @@ namespace LlanSys.Web.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb");
 
+                    b.Property<string>("LiveDemoNote")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("LiveDemoUrl")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
                     b.Property<List<ProductModule>>("Modules")
                         .IsRequired()
                         .HasColumnType("jsonb");
@@ -987,6 +995,10 @@ namespace LlanSys.Web.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("AccessUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<string>("CompanyName")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -1006,6 +1018,10 @@ namespace LlanSys.Web.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
 
+                    b.Property<string>("ExternalReference")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
@@ -1017,6 +1033,16 @@ namespace LlanSys.Web.Persistence.Migrations
 
                     b.Property<Guid>("ProductId")
                         .HasColumnType("uuid");
+
+                    b.Property<int>("ProvisioningAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ProvisioningError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset?>("ReminderSentAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTimeOffset>("RequestedAt")
                         .HasColumnType("timestamp with time zone");
@@ -1038,6 +1064,9 @@ namespace LlanSys.Web.Persistence.Migrations
                         .HasMaxLength(254)
                         .HasColumnType("character varying(254)");
 
+                    b.Property<DateTimeOffset?>("TrialEndsAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<uint>("Version")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
@@ -1049,6 +1078,8 @@ namespace LlanSys.Web.Persistence.Migrations
                     b.HasIndex("ProductId");
 
                     b.HasIndex("Status", "RequestedAt");
+
+                    b.HasIndex("Status", "TrialEndsAt");
 
                     b.ToTable("trial_requests", (string)null);
                 });

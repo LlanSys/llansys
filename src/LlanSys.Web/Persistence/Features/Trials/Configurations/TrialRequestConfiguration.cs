@@ -22,6 +22,10 @@ internal sealed class TrialRequestConfiguration : IEntityTypeConfiguration<Trial
         builder.Property(t => t.Source).HasConversion<string>().HasMaxLength(20);
         builder.Property(t => t.OrganisationSize).HasConversion<string>().HasMaxLength(20);
         builder.Property(t => t.StatusChangedBy).HasMaxLength(254);
+        builder.Property(t => t.AccessUrl).HasMaxLength(500);
+        builder.Property(t => t.ExternalReference).HasMaxLength(120);
+        builder.Property(t => t.ProvisioningError).HasMaxLength(500);
+        builder.HasIndex(t => new { t.Status, t.TrialEndsAt });
         builder.Property(t => t.Version).IsRowVersion();
     }
 }

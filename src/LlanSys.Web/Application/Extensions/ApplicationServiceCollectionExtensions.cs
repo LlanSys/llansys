@@ -21,6 +21,7 @@ using LlanSys.Web.Application.Features.Staff.Public.AccountRecovery;
 using LlanSys.Web.Application.Features.Products.Public.GetProductDetail;
 using LlanSys.Web.Application.Features.Products.Public.GetProducts;
 using LlanSys.Web.Application.Features.Trials.Admin.GetTrialRequests;
+using LlanSys.Web.Application.Features.Trials.Admin.ProvisionTrial;
 using LlanSys.Web.Application.Features.Trials.Admin.TransitionTrial;
 using LlanSys.Web.Application.Features.Trials.Public.RequestTrial;
 
@@ -42,6 +43,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IValidator<RequestTrialRequest>, RequestTrialValidator>();
         services.AddScoped<GetTrialRequests>();
         services.AddScoped<TransitionTrial>();
+        services.AddScoped<ProvisionTrial>();
 
         // Leads
         services.AddScoped<SubmitLead>();

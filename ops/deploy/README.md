@@ -25,6 +25,7 @@ provider is missing its settings, so a typo fails the deploy instead of silently
 | `DataProtection__Store` | `Database` (set by both kits) or a folder via `DataProtection__KeysPath` | — |
 | `ReverseProxy__Enabled` | `true` behind Caddy / ACA ingress | `ReverseProxy__KnownNetworks__0=…` or `ReverseProxy__TrustAllProxies=true` (ACA only) |
 | `Platform__IpHashPepper` | long random string | required in Production |
+| `Trials__Products__<slug>__Mode` | `Manual` (default) · `Api` | Api: `Endpoint` (https) and `Secret` (32+ characters); contract in [trial-provisioning.md](../integrations/trial-provisioning.md) |
 
 Switching later is a settings change plus a restart. Media already uploaded stays in the old store, so copy it across
 (`rclone copy`) before switching `Media__Provider`.

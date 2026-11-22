@@ -161,6 +161,30 @@ public sealed class Product
         PricingDisplay = display;
     }
 
+    /// <summary>A hosted demo environment of the real product, shown next to the interactive mock demo.</summary>
+    public string? LiveDemoUrl
+    {
+        get; private set;
+    }
+
+    /// <summary>Public hint shown with the live demo link, e.g. the shared demo sign-in.</summary>
+    public string? LiveDemoNote
+    {
+        get; private set;
+    }
+
+    public void SetLiveDemo(string? url, string? note)
+    {
+        url = string.IsNullOrWhiteSpace(url) ? null : url.Trim();
+        if (url is not null && !(Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps))
+        {
+            throw new ArgumentException("The live demo link must be a full https:// address.", nameof(url));
+        }
+
+        LiveDemoUrl = url;
+        LiveDemoNote = url is null || string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+    }
+
     public const int MaxImages = 12;
 
     public void UpdateDetails(

@@ -8,6 +8,7 @@ public sealed record TrialRequestRow(
     Guid Id,
     uint Version,
     string ProductName,
+    string ProductSlug,
     string CompanyName,
     string ContactName,
     string ContactEmail,
@@ -18,7 +19,10 @@ public sealed record TrialRequestRow(
     string? Notes,
     DateTimeOffset RequestedAt,
     DateTimeOffset? StatusChangedAt,
-    string? StatusChangedBy);
+    string? StatusChangedBy,
+    string? AccessUrl,
+    DateTimeOffset? TrialEndsAt,
+    string? ProvisioningError);
 
 public sealed class GetTrialRequests(IDbContextFactory<ApplicationDBContext> contextFactory)
 {
@@ -47,6 +51,7 @@ public sealed class GetTrialRequests(IDbContextFactory<ApplicationDBContext> con
                     t.Id,
                     t.Version,
                     p.Name,
+                    p.Slug,
                     t.CompanyName,
                     t.ContactName,
                     t.ContactEmail,
@@ -57,7 +62,10 @@ public sealed class GetTrialRequests(IDbContextFactory<ApplicationDBContext> con
                     t.Notes,
                     t.RequestedAt,
                     t.StatusChangedAt,
-                    t.StatusChangedBy))
+                    t.StatusChangedBy,
+                    t.AccessUrl,
+                    t.TrialEndsAt,
+                    t.ProvisioningError))
             .ToListAsync(cancellationToken);
     }
 }

@@ -300,3 +300,4 @@ button.link { background: none; border: 0; padding: 0; color: var(--brand); font
 .preview-link { display: flex; flex-direction: column; gap: 6px; max-width: 420px; }
 .preview-link input { width: 100%; font-size: .8rem; }
 .check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px 16px; }
+.live-demo { margin-top: 16px; }

@@ -93,10 +93,46 @@ public sealed class TrialRequest
         get; private set;
     }
 
-    /// <summary>Moves the request along its pipeline; returns false if the move is not allowed from the current state.</summary>
+    /// <summary>Where the customer signs in to their trial (the product's login page for their account).</summary>
+    public string? AccessUrl
+    {
+        get; private set;
+    }
+
+    /// <summary>The account or tenant id in the product, as returned by its provisioning API or typed by staff.</summary>
+    public string? ExternalReference
+    {
+        get; private set;
+    }
+
+    public DateTimeOffset? TrialEndsAt
+    {
+        get; private set;
+    }
+
+    /// <summary>The last provisioning API error, shown to staff; cleared on success.</summary>
+    public string? ProvisioningError
+    {
+        get; private set;
+    }
+
+    public int ProvisioningAttempts
+    {
+        get; private set;
+    }
+
+    public DateTimeOffset? ReminderSentAt
+    {
+        get; private set;
+    }
+
+    /// <summary>
+    /// Moves the request along its pipeline; returns false if the move is not allowed from the current state.
+    /// Provisioned is reached only through <see cref="MarkProvisioned"/>, which records where the customer signs in.
+    /// </summary>
     public bool TransitionTo(TrialStatus next, string actor, DateTimeOffset now)
     {
-        if (!TrialPipeline.CanMove(Status, next))
+        if (next == TrialStatus.Provisioned || !TrialPipeline.CanMove(Status, next))
         {
             return false;
         }
@@ -105,6 +141,65 @@ public sealed class TrialRequest
         StatusChangedAt = now;
         StatusChangedBy = actor;
         return true;
+    }
+
+    /// <summary>The trial account exists. Only a qualified free-trial request can be provisioned.</summary>
+    public bool MarkProvisioned(string accessUrl, string? externalReference, DateTimeOffset trialEndsAt, string actor, DateTimeOffset now)
+    {
+        if (Status != TrialStatus.Qualified || Source != TrialSource.Trial || !IsSafeUrl(accessUrl) || trialEndsAt <= now)
+        {
+            return false;
+        }
+
+        AccessUrl = accessUrl;
+        ExternalReference = string.IsNullOrWhiteSpace(externalReference) ? null : externalReference.Trim();
+        TrialEndsAt = trialEndsAt;
+        ProvisioningError = null;
+        ReminderSentAt = null;
+        Status = TrialStatus.Provisioned;
+        StatusChangedAt = now;
+        StatusChangedBy = actor;
+        return true;
+    }
+
+    public void RecordProvisioningAttempt(string? error)
+    {
+        ProvisioningAttempts++;
+        ProvisioningError = error is { Length: > 500 } ? error[..500] : error;
+    }
+
+    public bool IsRunning => Status is TrialStatus.Provisioned or TrialStatus.Active;
+
+    public bool NeedsReminder(DateTimeOffset now, TimeSpan before)
+    {
+        return IsRunning && ReminderSentAt is null && TrialEndsAt is { } ends && ends > now && ends - now <= before;
+    }
+
+    public void MarkReminderSent(DateTimeOffset now)
+    {
+        ReminderSentAt = now;
+    }
+
+    /// <summary>Ends a running trial whose end date has passed.</summary>
+    public bool ExpireIfDue(DateTimeOffset now)
+    {
+        if (!IsRunning || TrialEndsAt is not { } ends || ends > now)
+        {
+            return false;
+        }
+
+        Status = TrialStatus.Expired;
+        StatusChangedAt = now;
+        StatusChangedBy = "system";
+        return true;
+    }
+
+    /// <summary>Only absolute https links (http for local development hosts) are sent to customers.</summary>
+    public static bool IsSafeUrl(string? url)
+    {
+        return Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttps || (uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback))
+            && url!.Length <= 500;
     }
 }
 

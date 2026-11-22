@@ -99,6 +99,8 @@ public sealed class SeoTests
             [new PricingTier("Single till", 1500m, "per month", "d", [], false), new PricingTier("Chain", null, "custom", "d", [], false)],
             [],
             [],
-            display);
+            display,
+            null,
+            null);
     }
 }

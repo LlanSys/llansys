@@ -66,6 +66,18 @@ public sealed class ProductEditorModel
 
     public PricingDisplay PricingDisplay { get; set; } = PricingDisplay.ConfirmedAtLaunch;
 
+    /// <summary>Hosted demo of the real product (https), or empty.</summary>
+    public string? LiveDemoUrl
+    {
+        get; set;
+    }
+
+    /// <summary>Shown with the live demo link, e.g. "Sign in with demo@llansys.com / demo".</summary>
+    public string? LiveDemoNote
+    {
+        get; set;
+    }
+
     public sealed class ImageRow
     {
         public Guid MediaId
@@ -163,6 +175,12 @@ public sealed class ProductEditorValidator : AbstractValidator<ProductEditorMode
             i.RuleFor(x => x.Caption).MaximumLength(200);
         });
         RuleFor(m => m.PricingDisplay).IsInEnum();
+        RuleFor(m => m.LiveDemoUrl)
+            .Must(u => Uri.TryCreate(u, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
+            .When(m => !string.IsNullOrWhiteSpace(m.LiveDemoUrl))
+            .WithMessage("The live demo link must be a full https:// address.")
+            .MaximumLength(300);
+        RuleFor(m => m.LiveDemoNote).MaximumLength(200);
         RuleForEach(m => m.Faqs).ChildRules(f =>
         {
             f.RuleFor(x => x.Question).NotEmpty().WithMessage("Every FAQ needs a question.").MaximumLength(200);
@@ -213,7 +231,9 @@ public sealed class SaveProduct(
             })],
             Faqs = [.. p.Faqs.Select(f => new ProductEditorModel.FaqRow { Question = f.Question, Answer = f.Answer })],
             Images = [.. p.Images.Select(i => new ProductEditorModel.ImageRow { MediaId = i.MediaId, Url = i.Url, Alt = i.Alt, Caption = i.Caption, IsHero = i.IsHero })],
-            PricingDisplay = p.PricingDisplay
+            PricingDisplay = p.PricingDisplay,
+            LiveDemoUrl = p.LiveDemoUrl,
+            LiveDemoNote = p.LiveDemoNote
         };
     }
 
@@ -310,6 +330,7 @@ public sealed class SaveProduct(
             model.Faqs.Select(f => new ProductFaq(f.Question.Trim(), f.Answer.Trim())));
         product.SetImages(model.Images.Select(i => new ProductImage(i.MediaId, i.Url, i.Alt.Trim(), string.IsNullOrWhiteSpace(i.Caption) ? null : i.Caption.Trim(), i.IsHero)));
         product.SetPricingDisplay(model.PricingDisplay);
+        product.SetLiveDemo(model.LiveDemoUrl, model.LiveDemoNote);
 
         // The product's images are attached in this same transaction; ones removed in the editor are released.
         if (!await MediaUploads.SyncAsync(db, MediaOwners.Product, product.Id, [.. model.Images.Select(i => i.MediaId)], now, cancellationToken))

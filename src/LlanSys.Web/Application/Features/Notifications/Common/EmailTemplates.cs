@@ -67,6 +67,41 @@ public static class EmailTemplates
         return OutboxEmail.Queue(kind, toAddress, toName, subject, html, text, null, now);
     }
 
+    /// <summary>
+    /// A customer email with one button (e.g. "Sign in to your trial"). Sign-in details such as passwords are never
+    /// put in email; the link opens the product's own sign-in or account set-up page.
+    /// </summary>
+    public static OutboxEmail CustomerAction(
+        string kind,
+        string toAddress,
+        string? toName,
+        string subject,
+        IReadOnlyList<string> paragraphs,
+        string? buttonText,
+        string? buttonUrl,
+        DateTimeOffset now)
+    {
+        var greeting = string.IsNullOrWhiteSpace(toName) ? "Hello," : $"Hello {toName},";
+        var html = new StringBuilder(Header(subject)).Append(CultureInfo.InvariantCulture, $"<p>{E(greeting)}</p>");
+        var text = new StringBuilder(greeting).Append("\n\n");
+        foreach (var paragraph in paragraphs)
+        {
+            html.Append(CultureInfo.InvariantCulture, $"<p>{E(paragraph)}</p>");
+            text.Append(paragraph).Append("\n\n");
+        }
+
+        if (buttonText is not null && buttonUrl is not null)
+        {
+            html.Append(CultureInfo.InvariantCulture, $"<p style=\"margin:24px 0\"><a href=\"{E(buttonUrl)}\" style=\"background:#2563eb;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600\">{E(buttonText)}</a></p>")
+                .Append(CultureInfo.InvariantCulture, $"<p style=\"font-size:13px;color:#64748b\">Or copy this link: {E(buttonUrl)}</p>");
+            text.Append(CultureInfo.InvariantCulture, $"{buttonText}: {buttonUrl}\n\n");
+        }
+
+        html.Append("<p>The LlanSys team</p>").Append(Footer("You receive this because you requested a LlanSys free trial. Reply to this email if you need help."));
+        text.Append("The LlanSys team");
+        return OutboxEmail.Queue(kind, toAddress, toName, subject, html.ToString(), text.ToString(), null, now);
+    }
+
     private static string Header(string title)
     {
         return "<div style=\"font-family:Segoe UI,Arial,sans-serif;max-width:600px;margin:0 auto;color:#0f172a\">"

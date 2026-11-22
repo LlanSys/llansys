@@ -24,7 +24,9 @@ public sealed record ProductDetailView(
     IReadOnlyList<PricingTier> PricingTiers,
     IReadOnlyList<ProductFaq> Faqs,
     IReadOnlyList<ProductImage> Images,
-    PricingDisplay PricingDisplay);
+    PricingDisplay PricingDisplay,
+    string? LiveDemoUrl,
+    string? LiveDemoNote);
 
 public sealed class GetProductDetail(IDbContextFactory<ApplicationDBContext> contextFactory)
 {
@@ -54,7 +56,9 @@ public sealed class GetProductDetail(IDbContextFactory<ApplicationDBContext> con
                 p.PricingTiers,
                 p.Faqs,
                 p.Images,
-                p.PricingDisplay))
+                p.PricingDisplay,
+                p.LiveDemoUrl,
+                p.LiveDemoNote))
             .SingleOrDefaultAsync(cancellationToken);
     }
 }
