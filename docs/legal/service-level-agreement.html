@@ -1,0 +1,105 @@
+<!--
+  LlanSys Service Level Agreement - DRAFT v0.1 (2026-11-23), for review. NOT LEGAL ADVICE.
+  Paste everything below this comment into Admin > Legal > Service level agreement (admin/legal/sla) and SAVE AS DRAFT.
+  Uses only tags the site's rich-text sanitizer keeps (p, h2, h3, strong, em, ol, ul, li, blockquote, a); no tables,
+  so tiers are written as lists.
+  Figures are PROPOSALS: confirm them against real monitoring data before publishing. Do not promise more than the
+  hosting can deliver (see reference doc section 8). Fill every [BRACKETED] placeholder.
+-->
+<blockquote><p><strong>In short.</strong> This agreement sets out how available we keep LlanSys products, how fast we respond when something goes wrong, how we protect and restore your data, and the service credits you receive if we fall short. It applies to paid plans; trials have no service-level commitment. Payment networks such as M-Pesa and card schemes are outside our control and are not covered, but we always reconcile delayed payment notifications once they arrive.</p></blockquote>
+
+<p><strong>Draft for review. Version 0.1.</strong> This agreement forms part of our <a href="https://llansys.com/terms">Terms of Service</a>. [CONFIRM URL]</p>
+
+<h2>1. Scope</h2>
+<p>1.1 This Service Level Agreement ("SLA") applies to Customers on a paid Subscription in good standing. It does not apply to free trials, beta or preview features, or sandbox and test environments.</p>
+<p>1.2 Each Service is assigned a service tier (section 3). Your Order may give a higher tier for an extra fee.</p>
+
+<h2>2. Definitions</h2>
+<ul>
+<li><strong>Available</strong>: Users can sign in and use the core functions of the Service in the production environment.</li>
+<li><strong>Downtime</strong>: a period of at least [5] consecutive minutes when the Service is not Available, as measured by our monitoring, excluding the exclusions in section 7.</li>
+<li><strong>Monthly Uptime</strong>: the percentage of minutes in a calendar month that were not Downtime.</li>
+<li><strong>Business Hours</strong>: 08:00 to 17:00 East Africa Time, Monday to Friday, excluding public holidays in Kenya.</li>
+<li><strong>Response time</strong>: the time from when you report an incident through a supported channel to when a support engineer first responds and starts work on it. It is not a time to resolve.</li>
+</ul>
+
+<h2>3. Service tiers and uptime commitments</h2>
+<p>3.1 We commit to the following Monthly Uptime for each tier:</p>
+<ul>
+<li><strong>Standard</strong> - Monthly Uptime of <strong>99.5%</strong> (about 3 hours 39 minutes of Downtime a month). Applies by default to LlanPOS, LlanEd and LlanAssure.</li>
+<li><strong>Business</strong> - Monthly Uptime of <strong>99.9%</strong> (about 44 minutes a month). Applies by default to LlanSacco, LlanPay and LlanPharm.</li>
+<li><strong>Critical</strong> - Monthly Uptime of <strong>99.9%</strong> with 24/7 response to critical incidents. Applies by default to LlanHealth.</li>
+<li><strong>Trial</strong> - no commitment.</li>
+</ul>
+<p>3.2 Uptime is measured by external monitoring of the production Service at intervals of no more than [1] minute. Current status and incident history are published at our <a href="https://status.llansys.com">status page</a>. [CONFIRM URL]</p>
+
+<h2>4. Support</h2>
+<h3>4.1 Channels</h3>
+<p>You can report incidents by [SUPPORT EMAIL], through the support form on our website, and, for Business and Critical tiers, by phone on [SUPPORT PHONE] for Priority 1 incidents.</p>
+<h3>4.2 Priority levels</h3>
+<ul>
+<li><strong>Priority 1 - Critical</strong>: the Service is unavailable, client payments cannot be recorded for all users, or there is a suspected data breach.</li>
+<li><strong>Priority 2 - High</strong>: a major function is broken and there is no reasonable workaround.</li>
+<li><strong>Priority 3 - Normal</strong>: a function is not working as expected but a workaround exists.</li>
+<li><strong>Priority 4 - Low</strong>: questions, how-to requests and feature suggestions.</li>
+</ul>
+<p>We set the priority based on impact, taking your view into account.</p>
+<h3>4.3 Response targets</h3>
+<ul>
+<li><strong>Standard tier</strong>: Priority 1 within 4 Business Hours; Priority 2 within 1 business day; Priority 3 within 2 business days; Priority 4 within 5 business days.</li>
+<li><strong>Business and Critical tiers</strong>: Priority 1 within 1 hour, 24 hours a day, 7 days a week; Priority 2 within 4 Business Hours; Priority 3 within 1 business day; Priority 4 within 2 business days.</li>
+</ul>
+<p>4.4 For Priority 1 incidents we work continuously until the Service is restored or a workaround is in place, and send updates at least every [2] hours. Within [5] business days of a Priority 1 incident, we will provide a written summary of the cause and the steps taken to prevent it recurring.</p>
+
+<h2>5. Data protection and recovery</h2>
+<ul>
+<li><strong>Backups</strong>: daily, encrypted, retained for [30] days, and stored separately from the primary system. Health data backups for LlanHealth and LlanPharm are kept in Kenya.</li>
+<li><strong>Restore testing</strong>: at least once a quarter.</li>
+<li><strong>Recovery point objective (maximum data loss)</strong>: 24 hours for Standard; 1 hour for Business and Critical.</li>
+<li><strong>Recovery time objective (time to restore after a major failure)</strong>: 24 hours for Standard; 4 hours for Business and Critical.</li>
+<li><strong>Your data on exit</strong>: available to export for [30] days after your Subscription ends, as set out in the Terms and the Data Processing Agreement.</li>
+</ul>
+
+<h2>6. Maintenance</h2>
+<p>6.1 <strong>Planned maintenance</strong> is announced at least 48 hours in advance on the status page and by email to account owners, and is scheduled between [22:00 and 05:00 EAT] where possible. It is limited to [8] hours a month and does not count as Downtime.</p>
+<p>6.2 <strong>Emergency maintenance</strong> to fix a serious security or stability issue may be done with shorter notice. We announce it as early as we can. It counts as Downtime unless the issue was caused by a third party outside our control.</p>
+
+<h2>7. Exclusions</h2>
+<p>7.1 Downtime does not include unavailability caused by:</p>
+<ul>
+<li>planned maintenance carried out as described in section 6.1;</li>
+<li>failures of third-party services we do not control, including M-Pesa, card networks and gateways, KRA eTIMS, telecommunications networks, SMS and email delivery, and internet connectivity;</li>
+<li>your systems, devices, internet connection, configuration or integrations, or actions by your Users;</li>
+<li>use in breach of the Terms, or suspension under the Terms (for example for non-payment or a security threat);</li>
+<li>events beyond our reasonable control as described in the Terms; or</li>
+<li>features labelled as beta, preview or trial.</li>
+</ul>
+<p>7.2 <strong>Payments.</strong> We cannot guarantee the availability of payment providers. When a provider's notification is delayed, we process and reconcile it once the provider sends it. Ownership of client funds is never affected by delayed notifications.</p>
+
+<h2>8. Service credits</h2>
+<p>8.1 If Monthly Uptime for a Service falls below its commitment, you are entitled to a credit against the fees for that Service for that month:</p>
+<ul>
+<li>below the commitment but at least 99.0%: <strong>10%</strong> of the monthly fee;</li>
+<li>at least 95.0% but below 99.0%: <strong>25%</strong>;</li>
+<li>below 95.0%: <strong>50%</strong>.</li>
+</ul>
+<p>8.2 For annual Subscriptions, the monthly fee is one twelfth of the annual fee.</p>
+<p>8.3 To claim a credit, email [SUPPORT EMAIL] within 30 days after the end of the affected month, with the dates and times of the Downtime. We will confirm the claim against our monitoring records.</p>
+<p>8.4 Credits are applied to your next invoice and are not paid in cash, unless your Subscription has ended, in which case we refund the credit amount.</p>
+<p>8.5 Total credits in any month are capped at 50% of that month's fee for the affected Service.</p>
+<p>8.6 Service credits are your sole and exclusive remedy for failing to meet the uptime commitment. They do not limit your rights under the Terms for other breaches.</p>
+<p>8.7 <strong>Repeated failure.</strong> If Monthly Uptime falls below 99.0% in any three months in a rolling six-month period, you may terminate the affected Service by notice within 30 days and receive a pro-rata refund of prepaid fees for it.</p>
+
+<h2>9. Your responsibilities</h2>
+<ul>
+<li>Report incidents promptly through a supported channel, with enough detail to reproduce them.</li>
+<li>Keep a named administrator contact up to date.</li>
+<li>Use supported browsers and app versions, and keep your own devices and connections working.</li>
+<li>Keep your own payment provider accounts active and correctly configured.</li>
+</ul>
+
+<h2>10. Changes to this SLA</h2>
+<p>10.1 We may update this SLA. We will not reduce the uptime commitment, response targets or credits during a period you have already paid for. Material changes are notified at least 30 days in advance, as set out in the Terms.</p>
+
+<h2>11. Contact</h2>
+<p>Support: [SUPPORT EMAIL], [SUPPORT PHONE]. Status: <a href="https://status.llansys.com">status.llansys.com</a>. [CONFIRM]</p>
