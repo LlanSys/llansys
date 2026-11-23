@@ -33,7 +33,7 @@
             <p class="legal-meta">
                 Version @published.Number · effective from @published.EffectiveFrom.ToString("d MMMM yyyy", CultureInfo.InvariantCulture).
                 Earlier versions are available on request.
-                <a href="print/@LegalDocument.Slug(Kind)">Print or save as PDF</a>
+                <a href="legal-pdf/@LegalDocument.Slug(Kind)" download>Download PDF</a>
             </p>
             <RichContent Html="@published.Html" />
         }

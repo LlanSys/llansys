@@ -158,7 +158,7 @@ public sealed class ContentTests(LlanSysWebFactory factory)
     }
 
     [Fact]
-    public async Task AddendaPublishAtNestedSlugsAndHavePrintVersions()
+    public async Task AddendaPublishAtNestedSlugsAndDownloadAsPdf()
     {
         var legal = ActivatorUtilities.CreateInstance<EditLegal>(factory.Services);
         var view = await legal.LoadAsync(LegalDocumentKind.PaymentsAddendum, CancellationToken.None);
@@ -166,18 +166,22 @@ public sealed class ContentTests(LlanSysWebFactory factory)
 
         var page = await Anonymous().GetStringAsync("/legal/payments");
         Assert.Contains("Client money goes to your own accounts.", page, StringComparison.Ordinal);
-        Assert.Contains("print/legal/payments", page, StringComparison.Ordinal);
+        Assert.Contains("legal-pdf/legal/payments", page, StringComparison.Ordinal);
 
-        var print = await Anonymous().GetStringAsync("/print/legal/payments");
-        Assert.Contains("Client money goes to your own accounts.", print, StringComparison.Ordinal);
-        Assert.Contains("Version 1, effective from 1 December 2026", print, StringComparison.Ordinal);
-        Assert.DoesNotContain("print-watermark", print, StringComparison.Ordinal);
+        var pdf = await Anonymous().GetAsync("/legal-pdf/legal/payments");
+        Assert.Equal(HttpStatusCode.OK, pdf.StatusCode);
+        Assert.Equal("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("llansys-legal-payments-v1.pdf", pdf.Content.Headers.ContentDisposition?.FileNameStar ?? pdf.Content.Headers.ContentDisposition?.FileName);
+        Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString(await pdf.Content.ReadAsByteArrayAsync(), 0, 4), StringComparison.Ordinal);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await Anonymous().GetAsync("/legal-pdf/legal/children")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Anonymous().GetAsync("/legal-pdf/not-a-document")).StatusCode);
 
         var index = await Anonymous().GetStringAsync("/legal");
         Assert.Contains("Payments and collections addendum", index, StringComparison.Ordinal);
 
-        var draft = await Anonymous().GetAsync("/admin/legal-print/legal/payments");
-        Assert.DoesNotContain("print-watermark", await draft.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        var draft = await Anonymous().GetAsync("/admin/legal-pdf/legal/payments");
+        Assert.NotEqual("application/pdf", draft.Content.Headers.ContentType?.MediaType);
     }
 
     [Fact]
