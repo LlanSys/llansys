@@ -1,0 +1,31 @@
+@page "/admin/legal-print/{*Slug}"
+@layout PrintLayout
+@attribute [Authorize(Policy = StaffPolicies.EditContent)]
+@using LlanSys.Web.Application.Features.Company.Public.GetCompany
+@using LlanSys.Web.Application.Features.Legal.Admin.EditLegal
+@using LlanSys.Web.Domain.Features.Legal
+@using LlanSys.Web.Infrastructure.Features.Identity
+@inject EditLegal Operations
+@inject GetCompany Company
+@inject IConfiguration Configuration
+
+<PageTitle>@LegalDocument.Title(Kind) draft (print) | LlanSys admin</PageTitle>
+
+<LegalPrintView Kind="Kind" Html="@html" IsDraft="true" LegalName="@legalName" Origin="@Origin" />
+
+@code {
+    [Parameter] public string Slug { get; set; } = string.Empty;
+
+    private string? html;
+    private string? legalName;
+
+    private LegalDocumentKind Kind => Enum.GetValues<LegalDocumentKind>().FirstOrDefault(k => LegalDocument.Slug(k) == Slug?.ToLowerInvariant(), LegalDocumentKind.Privacy);
+
+    private string Origin => (Configuration["PublicSite:PublicOrigin"] ?? "https://llansys.com").TrimEnd('/');
+
+    protected override async Task OnInitializedAsync()
+    {
+        html = (await Operations.LoadAsync(Kind, CancellationToken.None)).DraftHtml;
+        legalName = (await Company.DetailsAsync(CancellationToken.None)).LegalName;
+    }
+}

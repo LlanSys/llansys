@@ -9,7 +9,13 @@ public enum LegalDocumentKind
     DataProcessing = 4,
     ServiceLevels = 5,
     Refunds = 6,
-    Subprocessors = 7
+    Subprocessors = 7,
+    Security = 8,
+    PaymentsAddendum = 9,
+    RegulatedAddendum = 10,
+    HealthDataAddendum = 11,
+    ChildrenAddendum = 12,
+    MerchantTerms = 13
 }
 
 /// <summary>
@@ -98,6 +104,12 @@ public sealed class LegalDocument
             LegalDocumentKind.ServiceLevels => "Service level agreement",
             LegalDocumentKind.Refunds => "Refund and cancellation policy",
             LegalDocumentKind.Subprocessors => "Subprocessors",
+            LegalDocumentKind.Security => "Security overview",
+            LegalDocumentKind.PaymentsAddendum => "Payments and collections addendum",
+            LegalDocumentKind.RegulatedAddendum => "Regulated customer addendum",
+            LegalDocumentKind.HealthDataAddendum => "Health data and biometrics addendum",
+            LegalDocumentKind.ChildrenAddendum => "Children's data addendum",
+            LegalDocumentKind.MerchantTerms => "LlanPay merchant terms",
             _ => "Privacy notice"
         };
     }
@@ -113,6 +125,12 @@ public sealed class LegalDocument
             LegalDocumentKind.ServiceLevels => "sla",
             LegalDocumentKind.Refunds => "refunds",
             LegalDocumentKind.Subprocessors => "subprocessors",
+            LegalDocumentKind.Security => "security",
+            LegalDocumentKind.PaymentsAddendum => "legal/payments",
+            LegalDocumentKind.RegulatedAddendum => "legal/regulated",
+            LegalDocumentKind.HealthDataAddendum => "legal/health-data",
+            LegalDocumentKind.ChildrenAddendum => "legal/children",
+            LegalDocumentKind.MerchantTerms => "legal/llanpay-merchant",
             _ => "privacy"
         };
     }

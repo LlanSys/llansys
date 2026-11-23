@@ -1,0 +1,48 @@
+@page "/legal"
+@using System.Globalization
+@using LlanSys.Web.Domain.Features.Legal
+@inject GetLegal Query
+
+<SeoMetadata Title="Legal documents | LlanSys" Description="LlanSys terms, privacy, data processing, service levels and product addenda." />
+
+<section class="section">
+    <div class="container narrow">
+        <h1>Legal documents</h1>
+        <p>The documents that apply to our website and products. Product addenda apply only when you use the product or feature they cover.</p>
+        @foreach (var group in Groups)
+        {
+            <h2>@group.Heading</h2>
+            <ul>
+                @foreach (var kind in group.Kinds)
+                {
+                    <li>
+                        <a href="@LegalDocument.Slug(kind)">@LegalDocument.Title(kind)</a>
+                        @if (published.TryGetValue(kind, out var from))
+                        {
+                            <span class="muted small"> · effective @from.ToString("d MMM yyyy", CultureInfo.InvariantCulture)</span>
+                        }
+                        else
+                        {
+                            <span class="muted small"> · being finalised</span>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+</section>
+
+@code {
+    private IReadOnlyDictionary<LegalDocumentKind, DateOnly> published = new Dictionary<LegalDocumentKind, DateOnly>();
+
+    private static readonly (string Heading, LegalDocumentKind[] Kinds)[] Groups =
+    [
+        ("Company", [LegalDocumentKind.Terms, LegalDocumentKind.Privacy, LegalDocumentKind.Cookies, LegalDocumentKind.DataProcessing,
+            LegalDocumentKind.ServiceLevels, LegalDocumentKind.Refunds, LegalDocumentKind.Subprocessors, LegalDocumentKind.Security,
+            LegalDocumentKind.Accessibility]),
+        ("Product addenda", [LegalDocumentKind.PaymentsAddendum, LegalDocumentKind.RegulatedAddendum, LegalDocumentKind.HealthDataAddendum,
+            LegalDocumentKind.ChildrenAddendum, LegalDocumentKind.MerchantTerms])
+    ];
+
+    protected override async Task OnInitializedAsync() => published = await Query.PublishedAsync(CancellationToken.None);
+}

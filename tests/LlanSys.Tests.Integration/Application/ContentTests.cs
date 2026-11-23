@@ -158,6 +158,29 @@ public sealed class ContentTests(LlanSysWebFactory factory)
     }
 
     [Fact]
+    public async Task AddendaPublishAtNestedSlugsAndHavePrintVersions()
+    {
+        var legal = ActivatorUtilities.CreateInstance<EditLegal>(factory.Services);
+        var view = await legal.LoadAsync(LegalDocumentKind.PaymentsAddendum, CancellationToken.None);
+        Assert.True((await legal.PublishAsync(LegalDocumentKind.PaymentsAddendum, view.Version, "<p>Client money goes to your own accounts.</p>", "First version", new DateOnly(2026, 12, 1), "editor@llansys.test", CancellationToken.None)).IsSuccess);
+
+        var page = await Anonymous().GetStringAsync("/legal/payments");
+        Assert.Contains("Client money goes to your own accounts.", page, StringComparison.Ordinal);
+        Assert.Contains("print/legal/payments", page, StringComparison.Ordinal);
+
+        var print = await Anonymous().GetStringAsync("/print/legal/payments");
+        Assert.Contains("Client money goes to your own accounts.", print, StringComparison.Ordinal);
+        Assert.Contains("Version 1, effective from 1 December 2026", print, StringComparison.Ordinal);
+        Assert.DoesNotContain("print-watermark", print, StringComparison.Ordinal);
+
+        var index = await Anonymous().GetStringAsync("/legal");
+        Assert.Contains("Payments and collections addendum", index, StringComparison.Ordinal);
+
+        var draft = await Anonymous().GetAsync("/admin/legal-print/legal/payments");
+        Assert.DoesNotContain("print-watermark", await draft.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task SocialProofNeedsConsentAndOnlyThenAppears()
     {
         var proof = ActivatorUtilities.CreateInstance<EditProof>(factory.Services);

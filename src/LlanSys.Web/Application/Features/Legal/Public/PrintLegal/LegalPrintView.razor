@@ -1,0 +1,51 @@
+@using System.Globalization
+@using LlanSys.Web.Domain.Features.Legal
+
+@* A paper-style rendering of one legal document: wordmark header, document, and a footer that repeats on every
+   printed page. Visitors print it or "Save as PDF" from the browser. Drafts carry a DRAFT watermark. *@
+<div class="print-toolbar no-print">
+    <button type="button" class="btn btn-primary btn-sm" data-print>Print or save as PDF</button>
+    <a class="btn btn-secondary btn-sm" href="@LegalDocument.Slug(Kind)">Back to the page</a>
+</div>
+
+@if (IsDraft)
+{
+    <div class="print-watermark" aria-hidden="true">DRAFT</div>
+}
+
+<article class="print-doc">
+    <header class="print-head">
+        <span class="brand">Llan<span>Sys</span></span>
+        <span class="print-head-meta">@(LegalName ?? "LlanSys")</span>
+    </header>
+    <h1>@LegalDocument.Title(Kind)</h1>
+    <p class="legal-meta">@Meta</p>
+    @if (Html is null)
+    {
+        <p>This document has no text yet.</p>
+    }
+    else
+    {
+        <RichContent Html="@Html" />
+    }
+</article>
+
+<footer class="print-foot">
+    @(LegalName ?? "LlanSys") · @LegalDocument.Title(Kind) · @Meta · @Origin/@LegalDocument.Slug(Kind)
+</footer>
+
+<script src="js/print.js" defer></script>
+
+@code {
+    [Parameter, EditorRequired] public LegalDocumentKind Kind { get; set; }
+    [Parameter] public string? Html { get; set; }
+    [Parameter] public bool IsDraft { get; set; }
+    [Parameter] public int? Number { get; set; }
+    [Parameter] public DateOnly? EffectiveFrom { get; set; }
+    [Parameter] public string? LegalName { get; set; }
+    [Parameter] public string? Origin { get; set; }
+
+    private string Meta => IsDraft
+        ? $"DRAFT for review, printed {DateTime.UtcNow.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)}. Not in force."
+        : $"Version {Number}, effective from {EffectiveFrom?.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)}";
+}

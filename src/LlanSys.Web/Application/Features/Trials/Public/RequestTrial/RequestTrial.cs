@@ -1,6 +1,8 @@
 using System.Net;
 using FluentValidation;
 using LlanSys.Web.Application.Features.Notifications.Common;
+using LlanSys.Web.Application.Features.Legal.Public.GetLegal;
+using LlanSys.Web.Domain.Features.Legal;
 using LlanSys.Web.Domain.Features.Products;
 using LlanSys.Web.Domain.Features.Trials;
 using LlanSys.Web.Domain.Shared;
@@ -35,6 +37,12 @@ public sealed class RequestTrialRequest
         get; set;
     }
 
+    /// <summary>Agreement to the Terms of use and Privacy notice; required for free trials.</summary>
+    public bool AcceptTerms
+    {
+        get; set;
+    }
+
     /// <summary>Signed "form shown at" stamp from FormGuard.</summary>
     public string? FormToken
     {
@@ -60,6 +68,8 @@ public sealed class RequestTrialValidator : AbstractValidator<RequestTrialReques
         RuleFor(r => r.OrganisationSize).IsInEnum();
         RuleFor(r => r.Source).IsInEnum();
         RuleFor(r => r.Notes).MaximumLength(1000);
+        RuleFor(r => r.AcceptTerms).Equal(true).WithMessage("Tick the box to accept the Terms of use and Privacy notice.")
+            .When(r => r.Source == TrialSource.Trial);
     }
 }
 
@@ -128,6 +138,11 @@ public sealed class RequestTrial(
             request.Notes,
             now);
         db.TrialRequests.Add(trial);
+        if (source == TrialSource.Trial)
+        {
+            await RecordAcceptanceAsync(db, trial, remoteIp, now, cancellationToken);
+        }
+
         QueueEmails(db, trial, product.Name, source, now);
 
         // The request and its emails are saved together: if mail is down, the emails wait in the outbox.
@@ -135,6 +150,16 @@ public sealed class RequestTrial(
         RequestTrialLog.Received(logger, product.Name, source);
 
         return AppResponses.Success(new RequestTrialResult(product.Name, source));
+    }
+
+    /// <summary>Stores which published Terms and Privacy versions the requester accepted, as evidence.</summary>
+    private static async Task RecordAcceptanceAsync(ApplicationDBContext db, TrialRequest trial, IPAddress? remoteIp, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        foreach (var kind in (LegalDocumentKind[])[LegalDocumentKind.Terms, LegalDocumentKind.Privacy])
+        {
+            var number = await GetLegal.CurrentNumberAsync(db, kind, cancellationToken);
+            db.LegalAcceptances.Add(LegalAcceptance.Record(kind, number, trial.ContactEmail, "trial-request", trial.Id, remoteIp?.ToString(), now));
+        }
     }
 
     private void QueueEmails(ApplicationDBContext db, TrialRequest trial, string productName, TrialSource source, DateTimeOffset now)

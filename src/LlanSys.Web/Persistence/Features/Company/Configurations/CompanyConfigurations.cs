@@ -121,3 +121,18 @@ internal sealed class CaseStudyConfiguration : IEntityTypeConfiguration<CaseStud
         builder.Property(c => c.Version).IsRowVersion();
     }
 }
+
+internal sealed class LegalAcceptanceConfiguration : IEntityTypeConfiguration<LegalAcceptance>
+{
+    public void Configure(EntityTypeBuilder<LegalAcceptance> builder)
+    {
+        builder.ToTable("legal_acceptances");
+        builder.HasKey(a => a.Id);
+        builder.Property(a => a.Kind).HasConversion<string>().HasMaxLength(20);
+        builder.Property(a => a.Email).HasMaxLength(254);
+        builder.Property(a => a.Context).HasMaxLength(40);
+        builder.Property(a => a.IpAddress).HasMaxLength(45);
+        builder.HasIndex(a => a.Email);
+        builder.HasIndex(a => a.ReferenceId);
+    }
+}

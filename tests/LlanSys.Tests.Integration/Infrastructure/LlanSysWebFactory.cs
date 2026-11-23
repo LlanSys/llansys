@@ -53,6 +53,7 @@ public sealed class LlanSysWebFactory : WebApplicationFactory<Program>, IAsyncLi
         Environment.SetEnvironmentVariable("Email__WorkerEnabled", "false");
         Environment.SetEnvironmentVariable("Media__LocalPath", MediaFolder);
         Environment.SetEnvironmentVariable("Media__CleanupEnabled", "false");
+        Environment.SetEnvironmentVariable("Retention__WorkerEnabled", "false");
         Environment.SetEnvironmentVariable("DataProtection__Store", "Database");
         Environment.SetEnvironmentVariable("Email__StaffNotificationAddress", StaffInbox);
     }

@@ -6,6 +6,12 @@
 @page "/sla"
 @page "/refunds"
 @page "/subprocessors"
+@page "/security"
+@page "/legal/payments"
+@page "/legal/regulated"
+@page "/legal/health-data"
+@page "/legal/children"
+@page "/legal/llanpay-merchant"
 @using System.Globalization
 @using LlanSys.Web.Domain.Features.Legal
 @inject GetLegal Query
@@ -27,6 +33,7 @@
             <p class="legal-meta">
                 Version @published.Number · effective from @published.EffectiveFrom.ToString("d MMMM yyyy", CultureInfo.InvariantCulture).
                 Earlier versions are available on request.
+                <a href="print/@LegalDocument.Slug(Kind)">Print or save as PDF</a>
             </p>
             <RichContent Html="@published.Html" />
         }

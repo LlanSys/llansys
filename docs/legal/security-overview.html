@@ -1,0 +1,75 @@
+<!--
+  LlanSys Security Overview - DRAFT v0.1 (2026-11-23), for review.
+  Public trust page, not a contract. Needs a legal page kind (planned: "security") before it can be published.
+  Uses only tags the site's rich-text sanitizer keeps (p, h2, h3, strong, em, ol, ul, li, blockquote, a).
+  STATE ONLY WHAT IS TRUE IN PRODUCTION. Each [CONFIRM] item must be checked against the live setup
+  (ops/deploy, backup.env, Identity settings) before publishing. Overclaiming here is a misrepresentation risk.
+-->
+<blockquote><p><strong>In short.</strong> We protect your data with encryption in transit and at rest, encrypted off-site backups, strict access controls with two-factor sign-in for staff, separation of each customer's data, and monitoring. Health data stays in Kenya. Client payments never pass through us. We are registered with the Office of the Data Protection Commissioner, and we will tell you within [24] hours if a breach affects your data.</p></blockquote>
+
+<p><strong>Draft for review. Version 0.1.</strong> This page describes how <strong>[LLANSYS LEGAL ENTITY NAME]</strong> ("LlanSys") secures its Services. Our commitments are set out in the <a href="https://llansys.com/dpa">Data Processing Agreement</a> (Annex 2) and the <a href="https://llansys.com/sla">Service Level Agreement</a>. [CONFIRM URL]</p>
+
+<h2>1. Governance</h2>
+<ul>
+<li>Registered with the Office of the Data Protection Commissioner (ODPC) as a data controller and processor. Registration number: [ODPC NUMBER].</li>
+<li>A named Data Protection Officer: [DPO NAME], [DPO EMAIL].</li>
+<li>Data protection impact assessments for each product that handles sensitive data, including health, biometric, financial and children's data.</li>
+<li>Written security, access, retention and breach response policies, reviewed at least once a year.</li>
+<li>Staff and contractors sign confidentiality terms and receive data protection training.</li>
+</ul>
+
+<h2>2. Hosting and data location</h2>
+<ul>
+<li>The Services run on [Hetzner, in Germany / Finland]. See our <a href="https://llansys.com/subprocessors">Subprocessors</a> page.</li>
+<li>Health data for LlanHealth and LlanPharm is hosted and backed up in Kenya. [CONFIRM WHEN LIVE]</li>
+<li>Transfers outside Kenya follow the safeguards required by the Data Protection Act, 2019.</li>
+</ul>
+
+<h2>3. Encryption</h2>
+<ul>
+<li><strong>In transit</strong>: all traffic uses HTTPS with TLS 1.2 or higher, and HTTP Strict Transport Security. [CONFIRM]</li>
+<li><strong>At rest</strong>: databases and file storage are on encrypted disks. [CONFIRM]</li>
+<li><strong>Backups</strong>: encrypted before leaving the server, using age encryption, and stored with a separate provider.</li>
+<li><strong>Secrets</strong>: payment provider keys and other credentials are encrypted and never shown in full after they are saved.</li>
+</ul>
+
+<h2>4. Access control</h2>
+<ul>
+<li>Staff access to production systems and customer data is limited to those who need it, approved, logged and reviewed every [quarter].</li>
+<li>Two-factor authentication is required for all staff and administrator accounts. [CONFIRM]</li>
+<li>Customers control their own Users and roles. We do not access customer data except to provide support you request, to keep the Service secure, or where the law requires.</li>
+<li>Passwords are stored only as salted hashes, and repeated failed sign-ins lock the account temporarily.</li>
+</ul>
+
+<h2>5. Application security</h2>
+<ul>
+<li>Each customer's data is kept separate from every other customer's, and checked on every request.</li>
+<li>Forms are protected against forgery and automated abuse.</li>
+<li>Content entered by users is sanitised before it is displayed.</li>
+<li>Code changes are reviewed and tested before release, and dependencies are kept up to date.</li>
+<li>We plan independent penetration testing before [DATE] and yearly after that. [CONFIRM]</li>
+</ul>
+
+<h2>6. Payments</h2>
+<ul>
+<li>Client payments go directly to the customer's own M-Pesa, card or bank accounts. LlanSys never holds client funds.</li>
+<li>Card details are entered only on the card gateway's hosted page and are never stored by LlanSys.</li>
+<li>Payment notifications are verified before they are recorded. [CONFIRM: callback source checks]</li>
+</ul>
+
+<h2>7. Availability and recovery</h2>
+<ul>
+<li>Daily encrypted backups, kept for [30] days, with restores tested at least once a quarter.</li>
+<li>External uptime monitoring and a public <a href="https://status.llansys.com">status page</a>. [CONFIRM URL]</li>
+<li>Recovery targets are set out in the Service Level Agreement.</li>
+</ul>
+
+<h2>8. Incidents</h2>
+<ul>
+<li>We follow a written breach response plan.</li>
+<li>We notify affected customers without undue delay and within [24] hours of confirming a breach of their data, so they can meet their own duty to notify the ODPC within 72 hours.</li>
+<li>Where we are the controller, we notify the ODPC within 72 hours as the law requires.</li>
+</ul>
+
+<h2>9. Reporting a vulnerability</h2>
+<p>9.1 If you find a security issue, email [SECURITY EMAIL] with details. Please give us reasonable time to fix it before disclosing it, and do not access or change other people's data. We will acknowledge your report within [3] business days and will not take legal action against good-faith research that follows these rules.</p>

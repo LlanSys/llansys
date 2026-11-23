@@ -1,0 +1,81 @@
+<!--
+  LlanSys Payments & Collections Addendum - DRAFT v0.1 (2026-11-23), for review. NOT LEGAL ADVICE.
+  Product addendum (Layer 2). Applies to every Service that records or initiates client payments:
+  LlanPay, LlanPOS, LlanSacco, LlanAssure, LlanHealth, LlanPharm, LlanEd (fees).
+  Uses only tags the site's rich-text sanitizer keeps (p, h2, h3, strong, em, ol, ul, li, blockquote, a).
+  Built on "Model A": client money goes straight to the tenant's own Paybill/Till/merchant account; LlanSys only
+  receives callbacks. If that ever changes (LlanSys holding or settling funds), this addendum and the Terms clause 7
+  must be rewritten and a CBK licence assessed BEFORE launch.
+  Needs a legal page kind (planned: "payments") before it can be published on the site.
+-->
+<blockquote><p><strong>In short.</strong> When you collect payments from your clients through a LlanSys product, the money goes straight from your client to your own M-Pesa Paybill or Till, card merchant account or bank account. LlanSys never holds, moves or settles it. We send payment requests on your instruction, receive the payment notifications your provider sends, and record them in your account. You own your provider accounts and credentials, you are the merchant your clients deal with, and you handle refunds, receipts, tax and disputes with them.</p></blockquote>
+
+<p><strong>Draft for review. Version 0.1.</strong> This addendum forms part of our <a href="https://llansys.com/terms">Terms of Service</a> and applies when you enable payment collection in any Service. Where it conflicts with the Terms on payment collection, this addendum prevails. [CONFIRM URL]</p>
+
+<h2>1. Definitions</h2>
+<ul>
+<li><strong>Client</strong>: a person or organisation that pays you through a Service, for example a policyholder, member, patient, student, guardian or shop customer.</li>
+<li><strong>Payment Provider</strong>: a third party that moves money, such as Safaricom (M-Pesa), a bank, or a card gateway.</li>
+<li><strong>Collection Account</strong>: your own account with a Payment Provider, such as your Paybill, Till, merchant account or bank account.</li>
+<li><strong>Payment Notification</strong>: a message from a Payment Provider confirming, failing or reversing a payment, including M-Pesa callbacks and confirmation and validation messages.</li>
+<li><strong>Payment Credentials</strong>: the keys, passkeys, consumer secrets, certificates and similar values that let the Service act on your Collection Account.</li>
+</ul>
+
+<h2>2. How collection works</h2>
+<p>2.1 <strong>Money flow.</strong> Client payments go directly from the Client to your Collection Account. LlanSys does not receive, hold, pool, convert, settle or pay out Client funds at any time, and is not a party to the payment.</p>
+<p>2.2 <strong>What LlanSys does.</strong> On your instruction, the Service may:</p>
+<ul>
+<li>send payment requests to Clients (for example an M-Pesa STK push or a link to a hosted card page);</li>
+<li>receive Payment Notifications from your Payment Provider and match them to invoices, policies, contributions, bills or sales;</li>
+<li>produce receipts, statements and reconciliation reports; and</li>
+<li>record refunds and reversals that you make through your Payment Provider.</li>
+</ul>
+<p>2.3 <strong>Records only.</strong> A payment shown in the Service is a record of what your Payment Provider reported. Your Payment Provider's own statement is the authoritative record of funds received.</p>
+
+<h2>3. Your Collection Accounts</h2>
+<p>3.1 You must hold your own Collection Accounts in your own name, and keep them active, correctly configured and in good standing with each Payment Provider.</p>
+<p>3.2 Your agreements with Payment Providers are between you and them. You are responsible for their fees, limits, settlement times and requirements, including know-your-customer checks.</p>
+<p>3.3 You must not use a Collection Account that belongs to someone else, or let another organisation use yours through the Service.</p>
+
+<h2>4. Payment Credentials</h2>
+<p>4.1 You give us Payment Credentials only so the Service can act on your Collection Account as you instruct. We store them encrypted, restrict access to them, and do not use them for any other purpose.</p>
+<p>4.2 You must keep your own copies secure, change them if you suspect they have been exposed, and tell us at [SECURITY EMAIL] without delay.</p>
+<p>4.3 We may disable payment collection if we reasonably believe your Payment Credentials are compromised or being misused, and will tell you promptly.</p>
+
+<h2>5. Cards</h2>
+<p>5.1 Card details are entered only on the card gateway's own hosted page or secure fields. LlanSys does not receive, store or process full card numbers or security codes.</p>
+<p>5.2 You remain responsible for your own obligations to the card gateway and card schemes, including the Payment Card Industry Data Security Standard (PCI DSS) self-assessment that applies to you.</p>
+
+<h2>6. Your responsibilities to Clients</h2>
+<p>6.1 You are the merchant your Clients deal with. You are responsible for:</p>
+<ul>
+<li>the price, the goods or services, and any receipts or invoices required by law;</li>
+<li>tax, including VAT and electronic tax invoices through KRA eTIMS where they apply to you;</li>
+<li>refunds, reversals, chargebacks and complaints from Clients;</li>
+<li>telling Clients how their payment and personal data are handled, using the payment notice template we provide or your own; and</li>
+<li>any licence, registration or approval your sector requires to collect the payment, as set out in the Regulated Tenant Addendum.</li>
+</ul>
+<p>6.2 You must not use the Services to collect payments for anything unlawful, or to help any person avoid anti-money-laundering, sanctions or tax obligations. You are responsible for any checks the Proceeds of Crime and Anti-Money Laundering Act requires of you.</p>
+
+<h2>7. Payment Notifications and reconciliation</h2>
+<p>7.1 We process Payment Notifications as they arrive. If a Payment Provider delays, repeats or fails to send a notification, we record it once it is received, and the Service lets you reconcile against your provider statement.</p>
+<p>7.2 We are not responsible for losses caused by a Payment Provider's failure, delay or error, or by incorrect details entered by you or a Client. Payment Provider outages are excluded from our <a href="https://llansys.com/sla">Service Level Agreement</a>.</p>
+<p>7.3 You should reconcile the Service against your Collection Account statements at least [daily for high-volume accounts / monthly], and report discrepancies to us within [30] days so we can investigate our side.</p>
+<p>7.4 We keep payment records for [7] years, or as required by law, then delete or anonymise them as set out in our retention schedule.</p>
+
+<h2>8. Personal data</h2>
+<p>8.1 Payment records contain Client personal data such as names, phone numbers, amounts and transaction references. You are the controller of this data and we process it as your processor under the <a href="https://llansys.com/dpa">Data Processing Agreement</a>.</p>
+<p>8.2 Phone numbers and payment references are used only to request, match and record payments, and are not used by LlanSys for marketing.</p>
+
+<h2>9. Suspension</h2>
+<p>9.1 We may suspend payment collection, without suspending the rest of the Service, if a Payment Provider or regulator requires it, if we reasonably suspect fraud or unlawful use, or to protect your Clients. We will tell you why unless the law prevents it.</p>
+
+<h2>10. Liability</h2>
+<p>10.1 Because we never hold Client funds, our liability for payment collection is limited to correctly recording the Payment Notifications we receive and acting on your instructions, subject to the limits in the Terms.</p>
+<p>10.2 You indemnify LlanSys against Client and regulator claims arising from your goods or services, your pricing, your refunds, or your failure to hold a required licence. [TO BE CONFIRMED]</p>
+
+<h2>11. Changes</h2>
+<p>11.1 If we ever change how payments flow so that LlanSys would handle Client funds, we will not do so without a new addendum, any licence the law requires, and your express agreement.</p>
+
+<h2>12. Contact</h2>
+<p>Payment issues: [SUPPORT EMAIL]. Security of Payment Credentials: [SECURITY EMAIL]. [LLANSYS LEGAL ENTITY NAME], [ADDRESS].</p>
