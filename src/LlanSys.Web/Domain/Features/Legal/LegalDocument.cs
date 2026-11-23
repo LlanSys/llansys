@@ -5,7 +5,11 @@ public enum LegalDocumentKind
     Privacy = 0,
     Terms = 1,
     Cookies = 2,
-    Accessibility = 3
+    Accessibility = 3,
+    DataProcessing = 4,
+    ServiceLevels = 5,
+    Refunds = 6,
+    Subprocessors = 7
 }
 
 /// <summary>
@@ -90,6 +94,10 @@ public sealed class LegalDocument
             LegalDocumentKind.Terms => "Terms of use",
             LegalDocumentKind.Cookies => "Cookie notice",
             LegalDocumentKind.Accessibility => "Accessibility statement",
+            LegalDocumentKind.DataProcessing => "Data processing agreement",
+            LegalDocumentKind.ServiceLevels => "Service level agreement",
+            LegalDocumentKind.Refunds => "Refund and cancellation policy",
+            LegalDocumentKind.Subprocessors => "Subprocessors",
             _ => "Privacy notice"
         };
     }
@@ -101,6 +109,10 @@ public sealed class LegalDocument
             LegalDocumentKind.Terms => "terms",
             LegalDocumentKind.Cookies => "cookies",
             LegalDocumentKind.Accessibility => "accessibility",
+            LegalDocumentKind.DataProcessing => "dpa",
+            LegalDocumentKind.ServiceLevels => "sla",
+            LegalDocumentKind.Refunds => "refunds",
+            LegalDocumentKind.Subprocessors => "subprocessors",
             _ => "privacy"
         };
     }

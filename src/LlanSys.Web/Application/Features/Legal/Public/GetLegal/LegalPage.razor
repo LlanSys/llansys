@@ -2,6 +2,10 @@
 @page "/terms"
 @page "/cookies"
 @page "/accessibility"
+@page "/dpa"
+@page "/sla"
+@page "/refunds"
+@page "/subprocessors"
 @using System.Globalization
 @using LlanSys.Web.Domain.Features.Legal
 @inject GetLegal Query
@@ -32,13 +36,14 @@
 @code {
     private PublishedLegal? published;
 
-    private LegalDocumentKind Kind => new Uri(Navigation.Uri).AbsolutePath.Trim('/').ToLowerInvariant() switch
+    private LegalDocumentKind Kind
     {
-        "terms" => LegalDocumentKind.Terms,
-        "cookies" => LegalDocumentKind.Cookies,
-        "accessibility" => LegalDocumentKind.Accessibility,
-        _ => LegalDocumentKind.Privacy
-    };
+        get
+        {
+            var path = new Uri(Navigation.Uri).AbsolutePath.Trim('/').ToLowerInvariant();
+            return Enum.GetValues<LegalDocumentKind>().FirstOrDefault(k => LegalDocument.Slug(k) == path, LegalDocumentKind.Privacy);
+        }
+    }
 
     private string Title => LegalDocument.Title(Kind);
 
