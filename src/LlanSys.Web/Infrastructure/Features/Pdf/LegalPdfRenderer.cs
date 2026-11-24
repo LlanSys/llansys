@@ -21,7 +21,7 @@ public sealed record LegalPdfContent(
     DateTimeOffset GeneratedAt);
 
 /// <summary>
-/// Renders a legal document as an A4 PDF: LlanSys wordmark, title and version, the document body, a footer with
+/// Renders a legal document as an A4 PDF: LlanSys seal and wordmark, title and version, the document body, a footer with
 /// version, URL and page numbers on every page, and a DRAFT watermark for drafts. The body is built from the
 /// small tag set the rich-text sanitiser allows (p, br, h2, h3, strong/b, em/i, u, ol, ul, li, blockquote, a).
 /// </summary>
@@ -31,6 +31,11 @@ public sealed partial class LegalPdfRenderer
     private const string Muted = "#4b5563";
     private const string Accent = "#2563eb";
     private const string Navy = "#1e3a8a";
+
+    /// <summary>The outlined "ls" icon (wwwroot/brand/llansys-logo.svg).</summary>
+    private const string Seal = """
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="2.4 2.4 43.2 43.2"><rect x="4" y="4" width="40" height="40" rx="9.5" fill="none" stroke="#111827" stroke-width="3.2"/><path d="M11.6 13.7 A1.9 1.9 0 0 1 15.4 13.7 V30.1 C15.4 31.6 16.2 32.3 17.7 32.3 H18.4 A1.85 1.85 0 0 1 18.4 36.0 H17.4 C13.5 36.0 11.6 33.9 11.6 29.9 Z" fill="#111827"/><path d="M35.1 19.9 A1.65 1.65 0 0 1 32.5 21.9 C31.6 20.9 30.4 20.5 29.0 20.5 C27.0 20.5 26.0 21.4 26.0 22.7 C26.0 24.2 27.3 24.8 30.4 25.5 C34.4 26.4 36.4 28.0 36.4 31.2 C36.4 34.4 33.6 36.2 29.4 36.2 C26.4 36.2 24.2 35.3 22.8 33.7 A1.65 1.65 0 0 1 25.4 31.7 C26.4 32.7 27.7 33.1 29.4 33.1 C31.7 33.1 33.0 32.2 33.0 30.8 C33.0 29.3 31.7 28.7 28.5 28.0 C24.6 27.1 22.8 25.5 22.8 22.5 C22.8 19.3 25.4 17.4 29.2 17.4 C32.0 17.4 34.0 18.4 35.1 19.9 Z" fill="#2563eb"/></svg>
+        """;
 
     public byte[] Render(LegalPdfContent content)
     {
@@ -58,10 +63,12 @@ public sealed partial class LegalPdfRenderer
 
             page.Header().PaddingBottom(10).BorderBottom(1.5f).BorderColor(Navy).PaddingBottom(4).Row(row =>
             {
-                row.RelativeItem().Text(t =>
+                row.ConstantItem(20).Height(20).Svg(Seal);
+                row.RelativeItem().PaddingLeft(7).AlignMiddle().Text(t =>
                 {
-                    t.Span("Llan").FontSize(16).Bold().FontColor(Navy);
-                    t.Span("Sys").FontSize(16).Bold().FontColor(Accent);
+                    t.DefaultTextStyle(s => s.FontSize(15).SemiBold().LetterSpacing(0.06f));
+                    t.Span("Llan").FontColor(Ink);
+                    t.Span("Sys").FontColor(Accent);
                 });
                 row.AutoItem().AlignBottom().Text(owner).FontSize(8.5f).FontColor(Muted);
             });
