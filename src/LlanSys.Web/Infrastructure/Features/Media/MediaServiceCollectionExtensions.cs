@@ -14,8 +14,9 @@ public static class MediaServiceCollectionExtensions
             .Bind(configuration.GetSection(MediaSettings.SectionName))
             .Validate(s => s.Provider is "Local" or "S3" or "HetznerObjectStorage" or "AzureBlob", "Media:Provider must be Local, S3, HetznerObjectStorage or AzureBlob.")
             .Validate(
-                s => s.Provider != "S3" || (!string.IsNullOrWhiteSpace(s.S3.Bucket) && !string.IsNullOrWhiteSpace(s.S3.AccessKey) && !string.IsNullOrWhiteSpace(s.S3.SecretKey)),
-                "Media:S3:Bucket, AccessKey and SecretKey are required for the S3 provider.")
+                s => s.Provider != "S3" || (!string.IsNullOrWhiteSpace(s.S3.Bucket)
+                    && (s.S3.UsesAmbientCredentials || (!string.IsNullOrWhiteSpace(s.S3.AccessKey) && !string.IsNullOrWhiteSpace(s.S3.SecretKey)))),
+                "Media:S3:Bucket is required for the S3 provider, with AccessKey and SecretKey unless it is AWS S3 using an IAM role (no ServiceUrl and no keys).")
             .Validate(
                 s => s.Provider != "HetznerObjectStorage" || (s.Hetzner.Location is "fsn1" or "nbg1" or "hel1" && !string.IsNullOrWhiteSpace(s.Hetzner.Bucket) && !string.IsNullOrWhiteSpace(s.Hetzner.AccessKey) && !string.IsNullOrWhiteSpace(s.Hetzner.SecretKey)),
                 "Media:Hetzner:Location (fsn1, nbg1 or hel1), Bucket, AccessKey and SecretKey are required for HetznerObjectStorage.")

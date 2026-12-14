@@ -29,11 +29,15 @@ public static class EmailServiceCollectionExtensions
             .Validate(
                 s => s.Provider != EmailProviders.AzureCommunication || s.AzureCommunication.ConnectionString.Contains("endpoint=", StringComparison.OrdinalIgnoreCase),
                 "Email:AzureCommunication:ConnectionString is required (endpoint=https://…;accesskey=…).")
+            .Validate(
+                s => s.Provider != EmailProviders.AmazonSes || IsAwsRegion(s.AmazonSes.Region),
+                "Email:AmazonSes:Region is required (an AWS region where the sender is verified, e.g. eu-west-1).")
             .ValidateOnStart();
 
         services.AddSingleton<NoOpEmailSender>();
         services.AddSingleton<SmtpEmailSender>();
         services.AddSingleton<AzureCommunicationEmailSender>();
+        services.AddSingleton<AmazonSesEmailSender>();
         services.AddHttpClient<ResendEmailSender>(c => c.Timeout = TimeSpan.FromSeconds(30));
         services.AddHttpClient<SendGridEmailSender>(c => c.Timeout = TimeSpan.FromSeconds(30));
         services.AddHttpClient<BrevoEmailSender>(c => c.Timeout = TimeSpan.FromSeconds(30));
@@ -45,6 +49,7 @@ public static class EmailServiceCollectionExtensions
             EmailProviders.SendGrid => sp.GetRequiredService<SendGridEmailSender>(),
             EmailProviders.Brevo => sp.GetRequiredService<BrevoEmailSender>(),
             EmailProviders.AzureCommunication => sp.GetRequiredService<AzureCommunicationEmailSender>(),
+            EmailProviders.AmazonSes => sp.GetRequiredService<AmazonSesEmailSender>(),
             _ => sp.GetRequiredService<NoOpEmailSender>()
         });
 
@@ -55,6 +60,11 @@ public static class EmailServiceCollectionExtensions
         }
 
         return services;
+    }
+
+    private static bool IsAwsRegion(string? value)
+    {
+        return !string.IsNullOrWhiteSpace(value) && Amazon.RegionEndpoint.EnumerableAllRegions.Any(r => string.Equals(r.SystemName, value, StringComparison.Ordinal));
     }
 
     private static bool IsEmail(string? value)

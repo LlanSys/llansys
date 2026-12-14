@@ -1,0 +1,8 @@
+# Copy to backend-production.hcl (git-ignored). Create the bucket once, with versioning on:
+#   aws s3api create-bucket --bucket llansys-tfstate-123456789012 --region eu-west-1 --create-bucket-configuration LocationConstraint=eu-west-1
+#   aws s3api put-bucket-versioning --bucket llansys-tfstate-123456789012 --versioning-configuration Status=Enabled
+bucket       = "llansys-tfstate-123456789012"
+key          = "llansys/production.tfstate"
+region       = "eu-west-1"
+encrypt      = true
+use_lockfile = true

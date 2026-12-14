@@ -1,0 +1,73 @@
+{
+  "$comment": "LlanSys on AWS. Read by BOTH the CDK app (ops/deploy/aws/cdk) and Terraform (ops/deploy/aws/terraform). Copy to production.json (git-ignored) and fill in. No secrets belong here: secret values live in AWS Secrets Manager.",
+
+  "iac": "cdk",
+  "prefix": "llansys",
+  "environment": "production",
+  "account": "123456789012",
+  "region": "eu-west-1",
+  "publicOrigin": "https://llansys.com",
+
+  "features": {
+    "database": "rds",
+    "media": "s3",
+    "email": "ses",
+    "https": false
+  },
+
+  "registry": {
+    "type": "ecr",
+    "webRepository": "llansys-web",
+    "migrateRepository": "llansys-migrate",
+    "credentialsSecretArn": ""
+  },
+
+  "network": {
+    "vpcCidr": "10.40.0.0/16",
+    "availabilityZones": 2
+  },
+
+  "web": {
+    "cpu": 512,
+    "memoryMiB": 1024,
+    "minTasks": 1,
+    "maxTasks": 2,
+    "cpuTargetPercent": 70
+  },
+
+  "database": {
+    "instanceClass": "db.t4g.micro",
+    "engineVersion": "17",
+    "storageGiB": 20,
+    "maxStorageGiB": 50,
+    "backupRetentionDays": 7,
+    "multiAz": false,
+    "deletionProtection": true,
+    "externalConnectionSecretArn": ""
+  },
+
+  "domain": {
+    "names": ["llansys.com", "www.llansys.com"],
+    "certificateArn": ""
+  },
+
+  "ses": {
+    "identity": "llansys.com",
+    "fromAddress": "noreply@llansys.com"
+  },
+
+  "logRetentionDays": 30,
+
+  "appSettings": {
+    "Seed__ProductCatalogue": "true",
+    "Email__StaffNotificationAddress": "team@llansys.com",
+    "Captcha__Provider": "Turnstile",
+    "Captcha__SiteKey": "",
+    "BootstrapAdmin__Email": ""
+  },
+
+  "appSecretKeys": [
+    "Captcha__SecretKey",
+    "BootstrapAdmin__Password"
+  ]
+}

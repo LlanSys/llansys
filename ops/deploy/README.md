@@ -9,6 +9,7 @@ use are picked separately, by configuration only, so any combination works, for 
 | Hetzner VPS | Postgres on the VPS | Hetzner Object Storage | Azure Communication Services | Azure Storage |
 | DigitalOcean droplet | Postgres on the droplet | Azure Blob | Resend | Backblaze B2 / any S3 |
 | Azure Container Apps | Azure Postgres Flexible | Azure Blob | Azure Communication Services | Azure-managed Postgres backups |
+| AWS ECS Fargate (CDK or Terraform) | RDS PostgreSQL | S3 (IAM role, no keys) | Amazon SES (IAM role) | RDS automated backups |
 
 Decision record: [ADR-0001](../../docs/architecture/ADR-0001-Hosting-and-Deployment-Targets.md).
 
@@ -19,8 +20,8 @@ provider is missing its settings, so a typo fails the deploy instead of silently
 
 | Setting | Options | Required settings |
 | --- | --- | --- |
-| `Email__Provider` | `Resend` · `AzureCommunication` · `Smtp` · `SendGrid` · `Brevo` (`NoOp` is refused in Production) | `Email__FromAddress`, `Email__StaffNotificationAddress`, plus `Email__Resend__ApiKey` / `Email__AzureCommunication__ConnectionString` (must contain `endpoint=`) / `Email__Smtp__Host…` |
-| `Media__Provider` | `Local` · `HetznerObjectStorage` · `AzureBlob` · `S3` (any S3-compatible: R2, B2, DigitalOcean Spaces, AWS) | Local: `Media__LocalPath`. Hetzner: `Media__Hetzner__Location` (`fsn1`/`nbg1`/`hel1`), `Bucket`, `AccessKey`, `SecretKey`. Azure: `Media__AzureBlob__ConnectionString` **or** `Media__AzureBlob__AccountUrl` (managed identity), `Container`. S3: `Media__S3__ServiceUrl`, `Bucket`, `AccessKey`, `SecretKey` |
+| `Email__Provider` | `Resend` · `AzureCommunication` · `AmazonSes` · `Smtp` · `SendGrid` · `Brevo` (`NoOp` is refused in Production) | `Email__FromAddress`, `Email__StaffNotificationAddress`, plus `Email__Resend__ApiKey` / `Email__AzureCommunication__ConnectionString` (must contain `endpoint=`) / `Email__AmazonSes__Region` (credentials from the host's IAM role) / `Email__Smtp__Host…` |
+| `Media__Provider` | `Local` · `HetznerObjectStorage` · `AzureBlob` · `S3` (any S3-compatible: R2, B2, DigitalOcean Spaces, AWS) | Local: `Media__LocalPath`. Hetzner: `Media__Hetzner__Location` (`fsn1`/`nbg1`/`hel1`), `Bucket`, `AccessKey`, `SecretKey`. Azure: `Media__AzureBlob__ConnectionString` **or** `Media__AzureBlob__AccountUrl` (managed identity), `Container`. S3-compatible: `Media__S3__ServiceUrl`, `Bucket`, `AccessKey`, `SecretKey`. AWS S3: `Media__S3__Bucket`, `Region`, and either keys or none (no keys = the host's IAM role) |
 | `Captcha__Provider` | `Turnstile` · `None` | `Captcha__SiteKey`, `Captcha__SecretKey` (free Cloudflare account; does **not** need Cloudflare DNS) |
 | `DataProtection__Store` | `Database` (set by both kits) or a folder via `DataProtection__KeysPath` | — |
 | `ReverseProxy__Enabled` | `true` behind Caddy / ACA ingress | `ReverseProxy__KnownNetworks__0=…` or `ReverseProxy__TrustAllProxies=true` (ACA only) |
@@ -170,7 +171,69 @@ the web app and smoke-tests it.
 Container App → Custom domains → add `llansys.com`; create the TXT (`asuid`) and A/CNAME records it shows in
 Namecheap/Cloudflare; choose the free managed certificate.
 
-## 5. Costs (estimates, verify current prices)
+## 5. AWS target: ECS Fargate (CDK or Terraform)
+
+`aws/` holds two interchangeable implementations of the same infrastructure. Both read **one** config file,
+`aws/config/<environment>.json`, create the same resources with the same names, and hand the app the same settings:
+
+- VPC over 2–3 zones: public subnets for the load balancer and tasks (no NAT gateway), isolated subnets for RDS
+- ALB with a 600 s idle timeout and **sticky sessions** (Blazor Server keeps a live connection per visitor),
+  HTTP→HTTPS redirect when `features.https` is on
+- ECS Fargate web service (1–2 tasks, CPU autoscaling, rolling deploys with automatic rollback) and a **migrate** task
+- Secrets Manager: `<name>/app` (fill in by hand; `Platform__IpHashPepper` is generated) and `<name>/db-connection`
+- CloudWatch Logs; the task role grants S3 and SES access, so neither needs keys
+
+### 5.1 Feature flags (`features` in the config)
+
+| Flag | Values | What the app is told |
+| --- | --- | --- |
+| `database` | `rds` (create RDS PostgreSQL) · `external` (`database.externalConnectionSecretArn`, a secret holding the connection string) | `ConnectionStrings__Default` from Secrets Manager |
+| `media` | `s3` (create a private bucket) · `app` (choose in `appSettings`, e.g. Hetzner Object Storage) | `Media__Provider=S3`, `Media__S3__Bucket`, `Media__S3__Region` |
+| `email` | `ses` (verify the domain in SES) · `app` (e.g. Resend via `appSettings` + `appSecretKeys`) | `Email__Provider=AmazonSes`, `Email__AmazonSes__Region`, `Email__FromAddress` |
+| `https` | `true` (needs `domain.certificateArn`) · `false` (HTTP only, for a first trial) | — |
+
+`registry.type` is `ecr` (deploy.ps1 creates the repositories and copies the images from GHCR) or `external`
+(`webRepository` = full path such as `ghcr.io/llansys/llansys-web`, plus `credentialsSecretArn` if private).
+Anything in `appSettings` overrides the defaults; secret settings are listed by name in `appSecretKeys` and their
+values go in the `<name>/app` secret, never in the file. The app still refuses to start on a half-configured
+provider, so a wrong flag fails the deploy.
+
+`iac` picks the tool (`cdk` or `terraform`; `-Tool` overrides it). **One tool per environment**: deploy.ps1 records
+the tool in SSM (`/<name>/iac-tool`) and refuses the other, which would create duplicates. Moving an environment
+between tools means importing the resources (`terraform import` / `cdk import`), not just switching the flag.
+
+### 5.2 Once per account
+
+1. Sign in: install AWS CLI v2, then `aws configure sso` (IAM Identity Center) or `aws configure`.
+2. **CDK:** Node.js, then `npx aws-cdk@2 bootstrap aws://<account>/<region>`.
+   **Terraform:** create a versioned S3 state bucket and copy `terraform/backend.hcl.example` to
+   `terraform/backend-<environment>.hcl` (git-ignored).
+3. Copy `aws/config/production.example.json` to `aws/config/production.json` (git-ignored) and fill it in.
+4. Region: `af-south-1` (Cape Town) is closest to Kenya; `eu-west-1` (Ireland) is cheaper and has every service.
+
+### 5.3 Deploy
+
+```powershell
+./ops/deploy/aws/deploy.ps1 -Environment production -ImageTag sha-1a2b3c4 -PlanOnly   # cdk diff / terraform plan
+./ops/deploy/aws/deploy.ps1 -Environment production -ImageTag sha-1a2b3c4
+```
+
+It copies the images to ECR, applies with the new **migrate** image only, runs the migration (and stops if it
+fails), then moves the web service to the new image, waits for it to settle and checks `/health/ready`. The first
+deploy keeps the web service at 0 tasks until the schema exists.
+
+### 5.4 After the first deploy
+
+1. **Secrets:** Secrets Manager → `<name>/app` → fill in the empty values (`Captcha__SecretKey`, …), then
+   `aws ecs update-service --cluster <name> --service <name>-web --force-new-deployment`.
+2. **HTTPS:** ACM → request a public certificate for `llansys.com` and `www.llansys.com` (DNS validation; add the
+   CNAMEs in Namecheap/Cloudflare). Put its ARN in `domain.certificateArn`, set `features.https` to `true`, deploy again.
+3. **DNS:** CNAME `www` to the `AlbDnsName` output. For the bare domain use Cloudflare (CNAME flattening) or
+   Route 53 (alias record); Namecheap cannot point an apex record at a load balancer.
+4. **SES:** add the three DKIM CNAMEs from the outputs, then request **production access** (SES starts in the sandbox,
+   which only sends to verified addresses).
+
+## 6. Costs (estimates, verify current prices)
 
 | Setup | Monthly |
 | --- | --- |
@@ -178,13 +241,15 @@ Namecheap/Cloudflare; choose the free managed certificate.
 | + Hetzner Object Storage (instead of local media) | + ~€5 |
 | DigitalOcean 2 GB droplet + backups | ~$14–16 |
 | Azure ACA (scale to 1) + Postgres B1ms + storage | ~$25–40 per environment |
+| AWS: ALB (~$18) + 1 Fargate task 0.5 vCPU/1 GB (~$18) + RDS db.t4g.micro 20 GB (~$15) + public IPv4 (~$4/address) + S3/Secrets/logs (~$3) | ~$60–65 per environment (less on the RDS/ALB free tier) |
+| Amazon SES | ~$0.10 per 1,000 emails |
 | Resend free tier / ACS email | $0 at low volume / ~$0.25 per 1,000 emails |
 | Domain (Namecheap `.com`), Cloudflare free, Turnstile free | ~$11/year |
 
-## 6. Checklist for a new environment
+## 7. Checklist for a new environment
 
 - [ ] DNS records resolve to the server (or ACA)
-- [ ] Settings files / Bicep parameters filled, no `change-me` left
+- [ ] Settings files / Bicep parameters / AWS config filled, no `change-me` left
 - [ ] GitHub environment secrets and variables set
 - [ ] Deploy workflow green, smoke test passed
 - [ ] Signed in with the bootstrap admin, set up two-factor, then removed `BootstrapAdmin__Password`

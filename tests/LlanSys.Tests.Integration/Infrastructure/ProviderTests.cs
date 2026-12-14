@@ -29,6 +29,7 @@ public sealed class ProviderTests(LlanSysWebFactory factory)
     [InlineData("SendGrid", typeof(SendGridEmailSender))]
     [InlineData("Brevo", typeof(BrevoEmailSender))]
     [InlineData("AzureCommunication", typeof(AzureCommunicationEmailSender))]
+    [InlineData("AmazonSes", typeof(AmazonSesEmailSender))]
     [InlineData("NoOp", typeof(NoOpEmailSender))]
     public void EmailProviderIsPickedByConfiguration(string provider, Type expected)
     {
@@ -41,7 +42,8 @@ public sealed class ProviderTests(LlanSysWebFactory factory)
             ["Email:Resend:ApiKey"] = "re_test",
             ["Email:SendGrid:ApiKey"] = "SG.test",
             ["Email:Brevo:ApiKey"] = "xkeysib-test",
-            ["Email:AzureCommunication:ConnectionString"] = "endpoint=https://acs-llansys.communication.azure.com/;accesskey=dGVzdA=="
+            ["Email:AzureCommunication:ConnectionString"] = "endpoint=https://acs-llansys.communication.azure.com/;accesskey=dGVzdA==",
+            ["Email:AmazonSes:Region"] = "eu-west-1"
         };
         using var services = Build(settings, s => s.AddEmail(Configuration(s), new FakeEnvironment()));
 
@@ -62,6 +64,41 @@ public sealed class ProviderTests(LlanSysWebFactory factory)
 
         var error = Assert.Throws<OptionsValidationException>(() => services.GetRequiredService<IOptions<EmailSettings>>().Value);
         Assert.Contains("AzureCommunication:ConnectionString", error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("mars-north-1")]
+    public void AmazonSesWithoutAValidRegionIsRefusedAtStartup(string? region)
+    {
+        var settings = new Dictionary<string, string?>
+        {
+            ["Email:Provider"] = "AmazonSes",
+            ["Email:FromAddress"] = "noreply@llansys.test",
+            ["Email:StaffNotificationAddress"] = "team@llansys.test",
+            ["Email:AmazonSes:Region"] = region
+        };
+        using var services = Build(settings, s => s.AddEmail(Configuration(s), new FakeEnvironment()));
+
+        var error = Assert.Throws<OptionsValidationException>(() => services.GetRequiredService<IOptions<EmailSettings>>().Value);
+        Assert.Contains("AmazonSes:Region", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AwsS3WithoutKeysUsesTheHostRoleButCompatibleStoresStillNeedKeys()
+    {
+        var aws = new Dictionary<string, string?> { ["Media:Provider"] = "S3", ["Media:S3:Bucket"] = "llansys-media", ["Media:S3:Region"] = "eu-west-1" };
+        using (var services = Build(aws, s => s.AddMedia(Configuration(s))))
+        {
+            Assert.True(services.GetRequiredService<IOptions<MediaSettings>>().Value.S3.UsesAmbientCredentials);
+            Assert.IsType<S3MediaStorage>(services.GetRequiredService<IMediaStorage>());
+        }
+
+        var compatible = new Dictionary<string, string?>(aws) { ["Media:S3:ServiceUrl"] = "https://s3.example.test" };
+        using (var services = Build(compatible, s => s.AddMedia(Configuration(s))))
+        {
+            Assert.Throws<OptionsValidationException>(() => services.GetRequiredService<IOptions<MediaSettings>>().Value);
+        }
     }
 
     [Fact]
