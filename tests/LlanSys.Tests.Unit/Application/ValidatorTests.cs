@@ -27,7 +27,7 @@ public sealed class ValidatorTests
     {
         var request = ValidTrial();
         request.AcceptTerms = false;
-        request.Source = LlanSys.Web.Domain.Features.Trials.TrialSource.Sales;
+        request.Source = Web.Domain.Features.Trials.TrialSource.Sales;
 
         Assert.True(new RequestTrialValidator().Validate(request).IsValid);
     }

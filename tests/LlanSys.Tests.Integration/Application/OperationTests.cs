@@ -162,7 +162,10 @@ public sealed class OperationTests(LlanSysWebFactory factory)
 
     private sealed class ShiftedClock(TimeSpan offset) : TimeProvider
     {
-        public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + offset;
+        public override DateTimeOffset GetUtcNow()
+        {
+            return base.GetUtcNow() + offset;
+        }
     }
 
     private Task<Web.SharedKernel.Responses.AppResponse<RequestTrialResult>> RequestTrialAsync(RequestTrialRequest request)
