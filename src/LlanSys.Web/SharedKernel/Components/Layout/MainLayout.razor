@@ -1,4 +1,5 @@
 ﻿@inherits LayoutComponentBase
+@inject IConfiguration Configuration
 
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header">
@@ -46,6 +47,10 @@
                     <a href="about">About</a>
                     <a href="contact">Contact</a>
                     <a href="support">Support</a>
+                    @if (Configuration["PublicSite:StatusPageUrl"] is { Length: > 0 } statusUrl)
+                    {
+                        <a href="@statusUrl" rel="noopener" target="_blank">System status</a>
+                    }
                     <a href="partners">Partners</a>
                     <a href="industries">Industries</a>
                     <a href="case-studies">Case studies</a>

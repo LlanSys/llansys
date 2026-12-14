@@ -132,7 +132,7 @@ public sealed class ContentTests(LlanSysWebFactory factory)
     public async Task InsecureLinksAreRefused()
     {
         var details = await Company().LoadDetailsAsync(CancellationToken.None);
-        details.SocialLinks["Facebook"] = "javascript:alert(1)";
+        details.SocialLinks["LinkedIn"] = "javascript:alert(1)";
 
         Assert.Equal("company.links", (await Company().SaveDetailsAsync(details, CancellationToken.None)).Error!.Code);
     }

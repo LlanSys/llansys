@@ -94,10 +94,10 @@
                             Priority
                             <InputSelect @bind-Value="Model.Priority">
                                 <option value="">Choose…</option>
-                                <option value="Low">Low: a question or small issue</option>
-                                <option value="Normal">Normal: something isn't working as expected</option>
-                                <option value="High">High: work is slowed down</option>
-                                <option value="Urgent">Urgent: we can't work at all</option>
+                                <option value="Low">Low: a question, how-to or suggestion</option>
+                                <option value="Normal">Normal: something isn't working, but there's a way round it</option>
+                                <option value="High">High: a major feature is broken, no way round it</option>
+                                <option value="Urgent">Urgent: we can't work at all, or a suspected data breach</option>
                             </InputSelect>
                         </label>
                         <ValidationMessage For="() => Model.Priority" />
@@ -184,6 +184,10 @@
                 <div style="margin-top:28px"><CompanyContact /></div>
             }
         }
+        @if (Type == LeadType.Support)
+        {
+            <SupportGuide />
+        }
     </div>
 </section>
 
@@ -211,7 +215,7 @@
 
     private (string Eyebrow, string Title, string Lead, string Button) Copy => Type switch
     {
-        LeadType.Support => ("Support", "Get help with a LlanSys product", "Tell us what's happening and our support team will reply by email. You'll get a ticket reference straight away.", "Send support request"),
+        LeadType.Support => ("Support", "Get help with a LlanSys product", "Tell us what's happening and our support team will reply by email. You'll get a ticket reference straight away. How support works, our hours and response times are below the form.", "Send support request"),
         LeadType.Partnership => ("Partnerships", "Partner with LlanSys", "Resellers, agents, integrators and referral partners: tell us about your organisation and the customers you serve.", "Send partnership enquiry"),
         LeadType.Demo => ("Book a demo", "See LlanSys working for your organisation", "A guided walkthrough with your use case, at a time that suits you.", "Request a demo"),
         LeadType.Newsletter => ("Updates", "Get LlanSys launch updates", "Occasional emails when products launch or gain major features. No spam, unsubscribe any time.", "Subscribe"),

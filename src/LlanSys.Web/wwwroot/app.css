@@ -313,3 +313,17 @@ button.link { background: none; border: 0; padding: 0; color: var(--brand); font
 .preview-link input { width: 100%; font-size: .8rem; }
 .check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px 16px; }
 .live-demo { margin-top: 16px; }
+
+/* Support guide (/support) */
+.support-guide { margin-top: 48px; padding-top: 32px; border-top: 1px solid var(--line); }
+.support-guide h2 { margin-top: 0; }
+.support-guide h3 { margin: 28px 0 8px; font-size: 1.05rem; }
+.priority-grid, .support-scope { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 12px 0; }
+@media (max-width: 600px) { .priority-grid, .support-scope { grid-template-columns: 1fr; } }
+.priority-card, .support-scope > div { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: var(--surface, #fff); }
+.priority-card p { margin: 0 0 8px; }
+.priority-name { font-weight: 700; margin: 0 0 6px; }
+.priority-times { font-size: .88rem; color: var(--ink-soft); }
+.priority-urgent { border-left: 4px solid #dc2626; }
+.priority-high { border-left: 4px solid #d97706; }
+.support-scope ul { margin: 0; padding-left: 18px; }
