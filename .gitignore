@@ -551,3 +551,9 @@ ops/deploy/aws/terraform/backend-*.hcl
 ops/deploy/aws/terraform/.terraform/
 ops/deploy/aws/terraform/*.tfstate*
 ops/deploy/aws/cdk/cdk.out/
+
+# Internal compliance records and planning notes: kept outside this repository
+docs/legal/internal/
+docs/legal/REFERENCE.md
+docs/legal/PENDING.md
+docs/legal/GO-LIVE.md

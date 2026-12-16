@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LlanSys.Web.Application.Features.Retention;
 
-/// <summary>Retention periods from docs/legal/internal/retention-schedule.md. Bound from "Retention".</summary>
+/// <summary>Retention periods, matching the internal retention schedule (kept outside this repository). Bound from "Retention".</summary>
 public sealed class RetentionSettings
 {
     public const string SectionName = "Retention";
