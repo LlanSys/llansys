@@ -2,6 +2,16 @@
 @page "/terms"
 @page "/cookies"
 @page "/accessibility"
+@page "/dpa"
+@page "/sla"
+@page "/refunds"
+@page "/subprocessors"
+@page "/security"
+@page "/legal/payments"
+@page "/legal/regulated"
+@page "/legal/health-data"
+@page "/legal/children"
+@page "/legal/llanpay-merchant"
 @using System.Globalization
 @using LlanSys.Web.Domain.Features.Legal
 @inject GetLegal Query
@@ -23,6 +33,7 @@
             <p class="legal-meta">
                 Version @published.Number · effective from @published.EffectiveFrom.ToString("d MMMM yyyy", CultureInfo.InvariantCulture).
                 Earlier versions are available on request.
+                <a href="legal-pdf/@LegalDocument.Slug(Kind)" download>Download PDF</a>
             </p>
             <RichContent Html="@published.Html" />
         }
@@ -32,13 +43,14 @@
 @code {
     private PublishedLegal? published;
 
-    private LegalDocumentKind Kind => new Uri(Navigation.Uri).AbsolutePath.Trim('/').ToLowerInvariant() switch
+    private LegalDocumentKind Kind
     {
-        "terms" => LegalDocumentKind.Terms,
-        "cookies" => LegalDocumentKind.Cookies,
-        "accessibility" => LegalDocumentKind.Accessibility,
-        _ => LegalDocumentKind.Privacy
-    };
+        get
+        {
+            var path = new Uri(Navigation.Uri).AbsolutePath.Trim('/').ToLowerInvariant();
+            return Enum.GetValues<LegalDocumentKind>().FirstOrDefault(k => LegalDocument.Slug(k) == path, LegalDocumentKind.Privacy);
+        }
+    }
 
     private string Title => LegalDocument.Title(Kind);
 

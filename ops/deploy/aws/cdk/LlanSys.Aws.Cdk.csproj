@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- CDK app for LlanSys on AWS. Run through the CDK CLI (cdk.json), not directly. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RollForward>Major</RollForward>
+    <!-- CDK constructs are created for their side effects (new Bucket(this, ...)). -->
+    <NoWarn>$(NoWarn);CA1806;CA1859;IDE0058;CA1711</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Amazon.CDK.Lib" Version="2.279.0" />
+    <PackageReference Include="Constructs" Version="10.8.1" />
+  </ItemGroup>
+</Project>

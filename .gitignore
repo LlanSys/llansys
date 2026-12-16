@@ -543,3 +543,17 @@ ops/docker/llansys.env
 
 # Real Azure parameter files contain secrets
 ops/deploy/azure/*.parameters.json
+
+# AWS deploy kit: real configs and Terraform backends name the account; state and CDK output stay local
+ops/deploy/aws/config/*.json
+!ops/deploy/aws/config/*.example.json
+ops/deploy/aws/terraform/backend-*.hcl
+ops/deploy/aws/terraform/.terraform/
+ops/deploy/aws/terraform/*.tfstate*
+ops/deploy/aws/cdk/cdk.out/
+
+# Internal compliance records and planning notes: kept outside this repository
+docs/legal/internal/
+docs/legal/REFERENCE.md
+docs/legal/PENDING.md
+docs/legal/GO-LIVE.md

@@ -1,9 +1,10 @@
 ﻿@inherits LayoutComponentBase
+@inject IConfiguration Configuration
 
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header">
     <div class="container header-inner">
-        <a class="brand" href="">Llan<span>Sys</span></a>
+        <a class="brand" href="" aria-label="LlanSys home"><BrandMark /></a>
         <nav aria-label="Main">
             <a href="products">Products</a>
             <a href="products/llanpay">LlanPay</a>
@@ -21,43 +22,57 @@
 </main>
 
 <footer class="site-footer">
-    <div class="container footer-grid">
-        <div>
-            <a class="brand" href="">Llan<span>Sys</span></a>
-            <p class="muted">Practical software for Kenyan organisations.</p>
-            <div class="footer-contact"><CompanyContact Variant="footer" /></div>
+    <div class="container footer-layout">
+        <div class="footer-brand">
+            <a class="brand" href="" aria-label="LlanSys home"><BrandMark /></a>
+            <p class="footer-tagline">Engineered for Change.</p>
+            <CompanyContact Variant="footer" />
         </div>
-        <div>
-            <h3>Products</h3>
-            <a href="products/llaned">LlanEd</a>
-            <a href="products/llanpay">LlanPay</a>
-            <a href="products/llanpos">LlanPOS</a>
-            <a href="products/llansacco">LlanSacco</a>
-        </div>
-        <div>
-            <h3>&nbsp;</h3>
-            <a href="products/llanassure">LlanAssure</a>
-            <a href="products/llanhealth">LlanHealth</a>
-            <a href="products/llanpharm">LlanPharm</a>
-        </div>
-        <div>
-            <h3>Company</h3>
-            <a href="about">About</a>
-            <a href="contact">Contact</a>
-            <a href="support">Support</a>
-            <a href="partners">Partners</a>
-            <a href="newsletter">Launch updates</a>
-            <a href="case-studies">Case studies</a>
-            <a href="industries">Industries</a>
-            <a href="blog">Blog</a>
-            <a href="privacy">Privacy notice</a>
-            <a href="terms">Terms of use</a>
-            <a href="cookies">Cookies</a>
-            <a href="accessibility">Accessibility</a>
-            <a href="privacy-request">Your data</a>
+        <div class="footer-links">
+            <nav aria-label="Products">
+                <h3>Products</h3>
+                <div class="footer-row">
+                    <a href="products/llaned">LlanEd</a>
+                    <a href="products/llansacco">LlanSacco</a>
+                    <a href="products/llanpos">LlanPOS</a>
+                    <a href="products/llanassure">LlanAssure</a>
+                    <a href="products/llanpharm">LlanPharm</a>
+                    <a href="products/llanhealth">LlanHealth</a>
+                    <a href="products/llanpay">LlanPay</a>
+                </div>
+            </nav>
+            <nav aria-label="Company">
+                <h3>Company</h3>
+                <div class="footer-row">
+                    <a href="about">About</a>
+                    <a href="contact">Contact</a>
+                    <a href="support">Support</a>
+                    @if (Configuration["PublicSite:StatusPageUrl"] is { Length: > 0 } statusUrl)
+                    {
+                        <a href="@statusUrl" rel="noopener" target="_blank">System status</a>
+                    }
+                    <a href="partners">Partners</a>
+                    <a href="industries">Industries</a>
+                    <a href="case-studies">Case studies</a>
+                    <a href="blog">Blog</a>
+                    <a href="newsletter">Launch updates</a>
+                </div>
+            </nav>
+            <nav aria-label="Legal and privacy">
+                <h3>Legal and privacy</h3>
+                <div class="footer-row">
+                    <a href="privacy">Privacy notice</a>
+                    <a href="terms">Terms of use</a>
+                    <a href="cookies">Cookies</a>
+                    <a href="security">Security</a>
+                    <a href="accessibility">Accessibility</a>
+                    <a href="privacy-request">Your data</a>
+                    <a href="legal">All documents</a>
+                </div>
+            </nav>
         </div>
     </div>
-    <div class="container copyright">© @DateTime.UtcNow.Year LlanSys. All rights reserved.</div>
+    <div class="container copyright">© @DateTime.UtcNow.Year LlanSys Limited. All rights reserved.</div>
 </footer>
 
 <div id="blazor-error-ui" data-nosnippet>

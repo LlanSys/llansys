@@ -1,0 +1,56 @@
+<!--
+  LlanSys Subprocessors - DRAFT v0.1 (2026-11-23). NOT LEGAL ADVICE.
+  Paste everything below this comment into Admin > Legal > Subprocessors (admin/legal/subprocessors) and SAVE AS DRAFT.
+  Uses only tags the site's rich-text sanitizer keeps (p, h2, h3, strong, em, ol, ul, li, blockquote, a).
+
+  LIST ONLY PROVIDERS ACTUALLY CONFIGURED IN PRODUCTION. The code supports switchable providers; delete the ones not in use:
+    - Hosting:   Hetzner (VPS) or Microsoft Azure (Container Apps)            -> ops/deploy, ADR-0001
+    - Media:     Hetzner Object Storage | S3 | Azure Blob | local disk        -> Media:Provider
+    - Backups:   Hetzner Storage Box | S3 | Azure                              -> ops/deploy/vps/app/backup.env (BACKUP_TARGET)
+    - Email:     Resend | SendGrid | Brevo | Azure Communication Services | SMTP host -> Email:Provider
+    - Captcha:   Cloudflare Turnstile                                          -> Captcha settings
+  Not yet in code (list only once live): Safaricom Daraja, card gateway, SMS provider, Kenyan hosting for health data.
+  Keep this page in step with the Privacy notice section 5 and DPA Annex 3. Every change = a new published version,
+  announced [30] days ahead (DPA clause 7.2).
+-->
+<blockquote><p><strong>In short.</strong> These are the companies that help us run LlanSys and may process personal data our customers put into our products. Each is bound by a written agreement to protect it. We tell customers at least [30] days before adding a new one, and customers can object. Health data for LlanHealth and LlanPharm stays in Kenya.</p></blockquote>
+
+<p><strong>Draft for review. Version 0.1.</strong> Last updated on the effective date shown above.</p>
+
+<h2>1. About this list</h2>
+<p>1.1 A subprocessor is a third party that LlanSys engages to process personal data on behalf of our customers under our <a href="https://llansys.com/dpa">Data Processing Agreement</a>. [CONFIRM URL]</p>
+<p>1.2 We choose subprocessors with care, check their security and data protection commitments, and require them by contract to protect personal data at least as well as we do. We remain responsible to our customers for their work.</p>
+<p>1.3 Where a subprocessor is outside Kenya, transfers are made with the safeguards required by the Data Protection Act, 2019, as described in our <a href="https://llansys.com/privacy">Privacy notice</a>.</p>
+
+<h2>2. Infrastructure and hosting</h2>
+<ul>
+<li><strong>Hetzner Online GmbH</strong> - cloud servers and databases that run the Services, object storage for uploaded files, and encrypted backup storage. Location: [Germany / Finland]. Applies to: all Services except health data in LlanHealth and LlanPharm.</li>
+<li><strong>Microsoft Corporation (Azure)</strong> - [cloud hosting and storage, where configured]. Location: [REGION]. Applies to: [SERVICES]. [DELETE IF NOT IN USE]</li>
+<li><strong>Servercore Africa Ltd</strong> - hosting, storage and backups for health data. Location: Kenya. Applies to: LlanHealth, LlanPharm. [ADD WHEN LIVE]</li>
+</ul>
+
+<h2>3. Communications</h2>
+<ul>
+<li><strong>[EMAIL PROVIDER: Resend, Inc. / Twilio SendGrid / Sendinblue SAS (Brevo) / Microsoft Azure Communication Services]</strong> - delivery of transactional email, such as account invitations, receipts, alerts and trial messages. Location: [COUNTRY]. Applies to: all Services. Email content is kept free of clinical and other sensitive details.</li>
+<li><strong>[SMS PROVIDER]</strong> - delivery of SMS notifications and one-time codes. Location: [COUNTRY]. Applies to: [SERVICES]. [ADD WHEN LIVE]</li>
+</ul>
+
+<h2>4. Payments</h2>
+<ul>
+<li><strong>Safaricom PLC (M-Pesa, Daraja API)</strong> - payment requests and payment notifications for the customer's own Paybill or Till. Location: Kenya. Applies to: Services where the customer collects payments. [ADD WHEN LIVE]</li>
+<li><strong>[CARD GATEWAY]</strong> - hosted card checkout; card details are entered on the gateway's page and are not stored by LlanSys. Location: [COUNTRY]. Applies to: Services where the customer accepts cards. [ADD WHEN LIVE]</li>
+</ul>
+<p>4.2 Client payments go directly to the customer's own accounts with these providers. The customer also has its own agreement with them.</p>
+
+<h2>5. Security</h2>
+<ul>
+<li><strong>Cloudflare, Inc. (Turnstile)</strong> - bot protection on public forms. Processes the visitor's IP address and browser signals. Location: global network. Applies to: our website forms. [DELETE IF NOT ENABLED]</li>
+</ul>
+
+<h2>6. Providers that are not subprocessors</h2>
+<p>6.1 Some providers process data only for LlanSys's own purposes, not on behalf of customers. They are covered by our Privacy notice instead, for example <strong>PayPal</strong> for paying LlanSys subscriptions, and our accounting and office tools.</p>
+
+<h2>7. Changes and objections</h2>
+<p>7.1 We update this page at least [30] days before a new subprocessor starts processing customer personal data. Each update is published as a new version with its effective date, and earlier versions are available on request.</p>
+<p>7.2 To be notified of changes, email [DPO EMAIL] with the subject "Subprocessor updates". Account owners of paid Subscriptions are notified by email.</p>
+<p>7.3 Customers may object to a new subprocessor on reasonable data protection grounds by writing to [DPO EMAIL] within the notice period, as set out in clause 7.3 of the Data Processing Agreement.</p>

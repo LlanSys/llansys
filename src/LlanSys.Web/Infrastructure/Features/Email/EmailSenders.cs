@@ -171,6 +171,52 @@ public sealed class AzureCommunicationEmailSender(IOptions<EmailSettings> option
     }
 }
 
+/// <summary>Amazon SES v2 with the host's IAM identity. A rejected send throws, so the outbox retries it.</summary>
+public sealed class AmazonSesEmailSender(IOptions<EmailSettings> options) : IEmailSender, IDisposable
+{
+    private readonly Lazy<Amazon.SimpleEmailV2.AmazonSimpleEmailServiceV2Client> client = new(() =>
+        new Amazon.SimpleEmailV2.AmazonSimpleEmailServiceV2Client(Amazon.RegionEndpoint.GetBySystemName(options.Value.AmazonSes.Region)));
+
+    public string ProviderName => EmailProviders.AmazonSes;
+
+    public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
+    {
+        var settings = options.Value;
+        var request = new Amazon.SimpleEmailV2.Model.SendEmailRequest
+        {
+            FromEmailAddress = new MailboxAddress(settings.FromName, settings.FromAddress).ToString(),
+            Destination = new Amazon.SimpleEmailV2.Model.Destination { ToAddresses = [new MailboxAddress(message.ToName, message.ToAddress).ToString()] },
+            Content = new Amazon.SimpleEmailV2.Model.EmailContent
+            {
+                Simple = new Amazon.SimpleEmailV2.Model.Message
+                {
+                    Subject = new Amazon.SimpleEmailV2.Model.Content { Data = message.Subject, Charset = "UTF-8" },
+                    Body = new Amazon.SimpleEmailV2.Model.Body
+                    {
+                        Html = new Amazon.SimpleEmailV2.Model.Content { Data = message.HtmlBody, Charset = "UTF-8" },
+                        Text = string.IsNullOrEmpty(message.TextBody) ? null : new Amazon.SimpleEmailV2.Model.Content { Data = message.TextBody, Charset = "UTF-8" }
+                    }
+                }
+            },
+            ConfigurationSetName = string.IsNullOrWhiteSpace(settings.AmazonSes.ConfigurationSet) ? null : settings.AmazonSes.ConfigurationSet
+        };
+        if (!string.IsNullOrWhiteSpace(message.ReplyTo))
+        {
+            request.ReplyToAddresses = [message.ReplyTo];
+        }
+
+        await client.Value.SendEmailAsync(request, cancellationToken);
+    }
+
+    public void Dispose()
+    {
+        if (client.IsValueCreated)
+        {
+            client.Value.Dispose();
+        }
+    }
+}
+
 internal static class HttpEmail
 {
     public static async Task SendAsync(HttpClient http, HttpRequestMessage request, CancellationToken cancellationToken)

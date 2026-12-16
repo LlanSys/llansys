@@ -1,0 +1,119 @@
+@using LlanSys.Web.Application.Features.Company.Public.GetCompany
+@inject GetCompany Company
+@inject IConfiguration Configuration
+
+@* The public support policy shown under the support form. Priorities and response times must match the Service
+   Level Agreement (docs/legal/service-level-agreement.html, section 4); the SLA is the binding version. *@
+<div class="support-guide">
+    <h2>How support works</h2>
+
+    <h3>Ways to reach us</h3>
+    <ul class="support-channels">
+        <li><strong>Support form</strong> (above): the fastest route. You get a ticket reference straight away, and every reply goes to your email.</li>
+        @if (details.Email is not null)
+        {
+            <li><strong>Email</strong>: <a href="mailto:@details.Email">@details.Email</a>. Write from the email address on your account so we can find it quickly.</li>
+        }
+        @if (details.Phone is not null)
+        {
+            <li><strong>Phone</strong>: <a href="tel:@details.Phone.Replace(" ", string.Empty, StringComparison.Ordinal)">@details.Phone</a>, for urgent issues. On Business and Critical plans, urgent issues are answered 24 hours a day.</li>
+        }
+        @if (details.SocialLinks.TryGetValue("WhatsApp", out var whatsApp) && !string.IsNullOrWhiteSpace(whatsApp))
+        {
+            <li><strong>WhatsApp</strong>: <a href="@whatsApp" rel="noopener" target="_blank">message us</a> for quick questions. For anything that needs investigating, use the form so it gets a ticket.</li>
+        }
+    </ul>
+
+    <h3>Support hours</h3>
+    <p>Monday to Friday, 08:00 to 17:00 East Africa Time, except Kenyan public holidays. On Business and Critical plans, urgent issues are handled 24 hours a day, 7 days a week.</p>
+
+    <h3>Priorities and response times</h3>
+    <p>Choose the priority that matches the impact on your organisation. We may adjust it after looking at the issue, and we'll tell you if we do.</p>
+    <div class="priority-grid">
+        <div class="priority-card priority-urgent">
+            <p class="priority-name">Urgent</p>
+            <p>You can't work at all: the product is down, payments can't be recorded for anyone, or you suspect a data breach.</p>
+            <p class="priority-times">Standard: within 4 business hours<br />Business and Critical: within 1 hour, 24/7</p>
+        </div>
+        <div class="priority-card priority-high">
+            <p class="priority-name">High</p>
+            <p>A major feature is broken and there's no way round it, so your work is slowed down.</p>
+            <p class="priority-times">Standard: within 1 business day<br />Business and Critical: within 4 business hours</p>
+        </div>
+        <div class="priority-card">
+            <p class="priority-name">Normal</p>
+            <p>Something isn't working as expected, but you can still get the job done another way.</p>
+            <p class="priority-times">Standard: within 2 business days<br />Business and Critical: within 1 business day</p>
+        </div>
+        <div class="priority-card">
+            <p class="priority-name">Low</p>
+            <p>A question, a how-to, or a suggestion for a new feature.</p>
+            <p class="priority-times">Standard: within 5 business days<br />Business and Critical: within 2 business days</p>
+        </div>
+    </div>
+    <p class="muted small">Response time is when an engineer first replies and starts work, not when the issue is fixed. Your plan's tier is shown in your account and in our <a href="sla">Service level agreement</a>.</p>
+
+    <h3>What helps us fix it faster</h3>
+    <ul>
+        <li>Which product, and what you were trying to do.</li>
+        <li>What happened instead, with the exact error message or a screenshot.</li>
+        <li>When it started, and whether it affects one user or everyone.</li>
+        <li>For payment issues: the M-Pesa or card transaction reference, the amount and the time.</li>
+    </ul>
+    <p>Never send passwords, PINs or full card numbers. We will never ask for them.</p>
+
+    <h3>What happens next</h3>
+    <ul>
+        <li>You get a ticket reference by email straight away.</li>
+        <li>For urgent issues we work continuously until the service is restored or there's a workaround, and update you at least every 2 hours.</li>
+        <li>After an urgent incident, we send a short written summary of the cause and what we've changed, within 5 business days.</li>
+    </ul>
+
+    <h3>If you're not happy with progress</h3>
+    <p>Reply to your ticket email with <strong>"Escalate"</strong> in the subject. A senior member of the team reviews it within one business day, or within 1 hour for urgent issues on Business and Critical plans.</p>
+
+    <h3>What support covers</h3>
+    <div class="support-scope">
+        <div>
+            <p class="priority-name">Included in your plan</p>
+            <ul>
+                <li>Help using the product and its features</li>
+                <li>Fixing faults in the product</li>
+                <li>Questions about users, roles and settings</li>
+                <li>Help exporting your data</li>
+                <li>Help working out whether a problem is on our side or a provider's, such as M-Pesa or your internet connection</li>
+            </ul>
+        </div>
+        <div>
+            <p class="priority-name">Quoted separately</p>
+            <ul>
+                <li>Custom features, reports or integrations</li>
+                <li>On-site visits and formal training sessions</li>
+                <li>Data migration beyond the setup included in your plan</li>
+                <li>Fixing problems in third-party systems we don't control</li>
+            </ul>
+        </div>
+    </div>
+
+    <h3>Service status</h3>
+    @if (!string.IsNullOrWhiteSpace(statusUrl))
+    {
+        <p>Live status, planned maintenance and incident history are on our <a href="@statusUrl" rel="noopener" target="_blank">status page</a>. Check it first if the product seems down.</p>
+    }
+    else
+    {
+        <p>We email account owners about planned maintenance at least 48 hours ahead, and about any major incident as it happens.</p>
+    }
+    <p class="muted small">This page explains how support works day to day. Our commitments, including service credits, are set out in the <a href="sla">Service level agreement</a>, which takes precedence.</p>
+</div>
+
+@code {
+    private PublicCompanyDetails details = PublicCompanyDetails.Empty;
+    private string? statusUrl;
+
+    protected override async Task OnInitializedAsync()
+    {
+        details = await Company.DetailsAsync(CancellationToken.None);
+        statusUrl = Configuration["PublicSite:StatusPageUrl"];
+    }
+}

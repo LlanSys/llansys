@@ -5,7 +5,7 @@ public sealed class EmailSettings
 {
     public const string SectionName = "Email";
 
-    /// <summary>NoOp | Smtp | Resend | SendGrid | Brevo | AzureCommunication.</summary>
+    /// <summary>NoOp | Smtp | Resend | SendGrid | Brevo | AzureCommunication | AmazonSes.</summary>
     public string Provider { get; set; } = EmailProviders.NoOp;
 
     public string FromAddress { get; set; } = string.Empty;
@@ -33,6 +33,24 @@ public sealed class EmailSettings
     public ApiKeySettings Brevo { get; set; } = new();
 
     public AzureCommunicationSettings AzureCommunication { get; set; } = new();
+
+    public AmazonSesSettings AmazonSes { get; set; } = new();
+
+    /// <summary>
+    /// Amazon SES (API v2). Credentials come from the host's IAM role (ECS task role, EC2 instance profile) or the
+    /// standard AWS_* variables; no keys in settings. The FromAddress must be on a domain verified in SES.
+    /// </summary>
+    public sealed class AmazonSesSettings
+    {
+        /// <summary>SES region, e.g. eu-west-1. Must be where the sending identity is verified.</summary>
+        public string Region { get; set; } = string.Empty;
+
+        /// <summary>Optional SES configuration set (bounce/complaint tracking).</summary>
+        public string? ConfigurationSet
+        {
+            get; set;
+        }
+    }
 
     /// <summary>Azure Communication Services Email. The FromAddress must be on a domain verified in ACS.</summary>
     public sealed class AzureCommunicationSettings
@@ -75,6 +93,7 @@ public static class EmailProviders
     public const string SendGrid = "SendGrid";
     public const string Brevo = "Brevo";
     public const string AzureCommunication = "AzureCommunication";
+    public const string AmazonSes = "AmazonSes";
 
-    public static readonly string[] All = [NoOp, Smtp, Resend, SendGrid, Brevo, AzureCommunication];
+    public static readonly string[] All = [NoOp, Smtp, Resend, SendGrid, Brevo, AzureCommunication, AmazonSes];
 }

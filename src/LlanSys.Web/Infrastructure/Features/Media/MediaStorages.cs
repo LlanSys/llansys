@@ -86,6 +86,12 @@ public sealed class MediaSettings
 
         public string SecretKey { get; set; } = string.Empty;
 
+        /// <summary>
+        /// AWS S3 with no keys: credentials come from the host's IAM role. S3-compatible stores always need keys.
+        /// </summary>
+        public bool UsesAmbientCredentials =>
+            string.IsNullOrWhiteSpace(ServiceUrl) && string.IsNullOrWhiteSpace(AccessKey) && string.IsNullOrWhiteSpace(SecretKey);
+
         /// <summary>Optional folder inside the bucket, e.g. "llansys-prod/".</summary>
         public string Prefix { get; set; } = string.Empty;
     }
@@ -197,7 +203,10 @@ public sealed class S3MediaStorage(IOptions<MediaSettings> options) : IMediaStor
             config.RegionEndpoint = Amazon.RegionEndpoint.GetBySystemName(s3.Region);
         }
 
-        return new AmazonS3Client(new BasicAWSCredentials(s3.AccessKey, s3.SecretKey), config);
+        // On AWS without keys, use the ambient identity (ECS task role, EC2 instance profile, AWS_* variables).
+        return s3.UsesAmbientCredentials
+            ? new AmazonS3Client(config)
+            : new AmazonS3Client(new BasicAWSCredentials(s3.AccessKey, s3.SecretKey), config);
     }
 }
 

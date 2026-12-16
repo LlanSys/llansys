@@ -13,6 +13,25 @@ public sealed class ValidatorTests
         Assert.True(result.IsValid);
     }
 
+    [Fact]
+    public void FreeTrialNeedsTermsAccepted()
+    {
+        var request = ValidTrial();
+        request.AcceptTerms = false;
+
+        Assert.False(new RequestTrialValidator().Validate(request).IsValid);
+    }
+
+    [Fact]
+    public void SalesRequestDoesNotNeedTermsAccepted()
+    {
+        var request = ValidTrial();
+        request.AcceptTerms = false;
+        request.Source = Web.Domain.Features.Trials.TrialSource.Sales;
+
+        Assert.True(new RequestTrialValidator().Validate(request).IsValid);
+    }
+
     [Theory]
     [InlineData("not-an-email")]
     [InlineData("")]
@@ -77,7 +96,8 @@ public sealed class ValidatorTests
             ProductSlug = "llaned",
             CompanyName = "Test College",
             ContactName = "Jane",
-            ContactEmail = "jane@example.test"
+            ContactEmail = "jane@example.test",
+            AcceptTerms = true
         };
     }
 

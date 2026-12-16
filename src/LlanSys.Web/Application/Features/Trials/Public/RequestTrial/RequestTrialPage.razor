@@ -66,6 +66,15 @@
                     <label>Website <InputText @bind-Value="Model.Website" tabindex="-1" autocomplete="off" /></label>
                 </div>
 
+                @if (IsTrial)
+                {
+                    <label class="check">
+                        <InputCheckbox @bind-Value="Model.AcceptTerms" />
+                        I accept the <a href="terms" target="_blank">Terms of use</a> and have read the <a href="privacy" target="_blank">Privacy notice</a>.
+                    </label>
+                    <ValidationMessage For="() => Model.AcceptTerms" />
+                }
+
                 <CaptchaWidget />
 
                 <button type="submit" class="btn btn-primary">@(IsTrial ? "Start my free trial" : "Request a call")</button>

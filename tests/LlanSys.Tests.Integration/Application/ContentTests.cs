@@ -132,7 +132,7 @@ public sealed class ContentTests(LlanSysWebFactory factory)
     public async Task InsecureLinksAreRefused()
     {
         var details = await Company().LoadDetailsAsync(CancellationToken.None);
-        details.SocialLinks["Facebook"] = "javascript:alert(1)";
+        details.SocialLinks["LinkedIn"] = "javascript:alert(1)";
 
         Assert.Equal("company.links", (await Company().SaveDetailsAsync(details, CancellationToken.None)).Error!.Code);
     }
@@ -155,6 +155,33 @@ public sealed class ContentTests(LlanSysWebFactory factory)
         Assert.Contains("essential and analytics cookies", after, StringComparison.Ordinal);
         Assert.DoesNotContain("noindex", after, StringComparison.Ordinal);
         Assert.Equal(2, (await legal.LoadAsync(LegalDocumentKind.Cookies, CancellationToken.None)).Revisions.Count);
+    }
+
+    [Fact]
+    public async Task AddendaPublishAtNestedSlugsAndDownloadAsPdf()
+    {
+        var legal = ActivatorUtilities.CreateInstance<EditLegal>(factory.Services);
+        var view = await legal.LoadAsync(LegalDocumentKind.PaymentsAddendum, CancellationToken.None);
+        Assert.True((await legal.PublishAsync(LegalDocumentKind.PaymentsAddendum, view.Version, "<p>Client money goes to your own accounts.</p>", "First version", new DateOnly(2026, 12, 1), "editor@llansys.test", CancellationToken.None)).IsSuccess);
+
+        var page = await Anonymous().GetStringAsync("/legal/payments");
+        Assert.Contains("Client money goes to your own accounts.", page, StringComparison.Ordinal);
+        Assert.Contains("legal-pdf/legal/payments", page, StringComparison.Ordinal);
+
+        var pdf = await Anonymous().GetAsync("/legal-pdf/legal/payments");
+        Assert.Equal(HttpStatusCode.OK, pdf.StatusCode);
+        Assert.Equal("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("llansys-legal-payments-v1.pdf", pdf.Content.Headers.ContentDisposition?.FileNameStar ?? pdf.Content.Headers.ContentDisposition?.FileName);
+        Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString(await pdf.Content.ReadAsByteArrayAsync(), 0, 4), StringComparison.Ordinal);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await Anonymous().GetAsync("/legal-pdf/legal/children")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Anonymous().GetAsync("/legal-pdf/not-a-document")).StatusCode);
+
+        var index = await Anonymous().GetStringAsync("/legal");
+        Assert.Contains("Payments and collections addendum", index, StringComparison.Ordinal);
+
+        var draft = await Anonymous().GetAsync("/admin/legal-pdf/legal/payments");
+        Assert.NotEqual("application/pdf", draft.Content.Headers.ContentType?.MediaType);
     }
 
     [Fact]

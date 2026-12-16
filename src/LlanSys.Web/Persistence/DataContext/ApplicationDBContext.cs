@@ -39,6 +39,8 @@ public sealed class ApplicationDBContext(DbContextOptions<ApplicationDBContext> 
 
     public DbSet<LegalDocument> LegalDocuments => Set<LegalDocument>();
 
+    public DbSet<LegalAcceptance> LegalAcceptances => Set<LegalAcceptance>();
+
     public DbSet<Testimonial> Testimonials => Set<Testimonial>();
 
     public DbSet<CaseStudy> CaseStudies => Set<CaseStudy>();

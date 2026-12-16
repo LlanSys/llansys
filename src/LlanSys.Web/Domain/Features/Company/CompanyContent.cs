@@ -60,7 +60,7 @@ public sealed class CompanyDetails
         get; private set;
     }
 
-    public static readonly string[] SocialNetworks = ["LinkedIn", "Facebook", "X", "Instagram", "YouTube", "TikTok", "WhatsApp"];
+    public static readonly string[] SocialNetworks = ["LinkedIn", "WhatsApp", "X", "YouTube", "GitHub"];
 }
 
 /// <summary>The About page text (one row). Each part shows "Coming soon" until it has content.</summary>

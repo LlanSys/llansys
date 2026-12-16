@@ -1,11 +1,13 @@
 using LlanSys.Tests.Integration.Infrastructure;
 using LlanSys.Web.Application.Features.Products.Admin.SaveProduct;
+using LlanSys.Web.Application.Features.Retention;
 using LlanSys.Web.Application.Features.Trials.Admin.TransitionTrial;
 using LlanSys.Web.Application.Features.Trials.Public.RequestTrial;
 using LlanSys.Web.Domain.Features.Trials;
 using LlanSys.Web.Persistence.DataContext;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace LlanSys.Tests.Integration.Application;
 
@@ -23,7 +25,8 @@ public sealed class OperationTests(LlanSysWebFactory factory)
             ProductSlug = "llaned",
             CompanyName = company,
             ContactName = "Jane",
-            ContactEmail = "Jane@Example.Test"
+            ContactEmail = "Jane@Example.Test",
+            AcceptTerms = true
         });
 
         Assert.True(response.IsSuccess);
@@ -32,6 +35,7 @@ public sealed class OperationTests(LlanSysWebFactory factory)
         Assert.Equal(TrialStatus.Requested, saved.Status);
         Assert.Equal(TrialSource.Trial, saved.Source);
         Assert.Equal("jane@example.test", saved.ContactEmail);
+        Assert.Equal(2, await CountAcceptancesAsync(saved.Id));
     }
 
     [Fact]
@@ -45,6 +49,7 @@ public sealed class OperationTests(LlanSysWebFactory factory)
             CompanyName = company,
             ContactName = "Bot",
             ContactEmail = "bot@example.test",
+            AcceptTerms = true,
             Website = "http://spam.example"
         });
 
@@ -63,6 +68,7 @@ public sealed class OperationTests(LlanSysWebFactory factory)
             CompanyName = company,
             ContactName = "Dr Test",
             ContactEmail = "dr@example.test",
+            AcceptTerms = true,
             Source = TrialSource.Trial
         });
 
@@ -113,7 +119,8 @@ public sealed class OperationTests(LlanSysWebFactory factory)
             ProductSlug = "llanpos",
             CompanyName = company,
             ContactName = "Owner",
-            ContactEmail = "owner@example.test"
+            ContactEmail = "owner@example.test",
+            AcceptTerms = true
         });
         var trial = (await FindTrialAsync(company))!;
 
@@ -123,6 +130,42 @@ public sealed class OperationTests(LlanSysWebFactory factory)
         Assert.Equal("trial.invalid_transition", skipped.Error!.Code);
         Assert.True(valid.IsSuccess);
         Assert.Equal("sales@llansys.test", (await FindTrialAsync(company))!.StatusChangedBy);
+    }
+
+    [Fact]
+    public async Task RetentionDeletesOldRejectedTrialsButKeepsAcceptances()
+    {
+        var company = $"Retention Co {Guid.NewGuid():N}";
+        await RequestTrialAsync(new RequestTrialRequest
+        {
+            ProductSlug = "llanpos",
+            CompanyName = company,
+            ContactName = "Owner",
+            ContactEmail = "owner@example.test",
+            AcceptTerms = true
+        });
+        var trial = (await FindTrialAsync(company))!;
+        Assert.True((await TransitionAsync(new TransitionTrialRequest(trial.Id, trial.Version, TrialStatus.Rejected))).IsSuccess);
+
+        await factory.WithScopeAsync(async sp =>
+        {
+            var cleanup = new RetentionCleanup(
+                sp.GetRequiredService<IDbContextFactory<ApplicationDBContext>>(),
+                Options.Create(new RetentionSettings { TrialDays = 90, LeadMonths = 24 }),
+                new ShiftedClock(TimeSpan.FromDays(91)));
+            return await cleanup.RunAsync(CancellationToken.None);
+        });
+
+        Assert.Null(await FindTrialAsync(company));
+        Assert.Equal(2, await CountAcceptancesAsync(trial.Id));
+    }
+
+    private sealed class ShiftedClock(TimeSpan offset) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow()
+        {
+            return base.GetUtcNow() + offset;
+        }
     }
 
     private Task<Web.SharedKernel.Responses.AppResponse<RequestTrialResult>> RequestTrialAsync(RequestTrialRequest request)
@@ -152,6 +195,15 @@ public sealed class OperationTests(LlanSysWebFactory factory)
         {
             await using var db = await sp.GetRequiredService<IDbContextFactory<ApplicationDBContext>>().CreateDbContextAsync();
             return await db.TrialRequests.AsNoTracking().SingleOrDefaultAsync(t => t.CompanyName == company);
+        });
+    }
+
+    private Task<int> CountAcceptancesAsync(Guid trialId)
+    {
+        return factory.WithScopeAsync(async sp =>
+        {
+            await using var db = await sp.GetRequiredService<IDbContextFactory<ApplicationDBContext>>().CreateDbContextAsync();
+            return await db.LegalAcceptances.CountAsync(a => a.ReferenceId == trialId);
         });
     }
 }

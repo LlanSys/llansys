@@ -1,9 +1,12 @@
 using LlanSys.Web.Application.Features.Blog.Public.GetBlog;
+using LlanSys.Web.Application.Features.Legal.Public.GetLegal;
 using LlanSys.Web.Application.Extensions;
 using LlanSys.Web.Infrastructure.Features.Captcha;
 using LlanSys.Web.Infrastructure.Features.Email;
 using LlanSys.Web.Infrastructure.Features.Identity;
 using LlanSys.Web.Infrastructure.Features.Media;
+using LlanSys.Web.Infrastructure.Features.Pdf;
+using LlanSys.Web.Infrastructure.Features.Retention;
 using LlanSys.Web.Infrastructure.Features.Trials;
 using LlanSys.Web.Infrastructure.Features.Seo;
 using LlanSys.Web.Application.Features.Seo.Common;
@@ -61,6 +64,8 @@ builder.Services.AddEmail(builder.Configuration, builder.Environment);
 builder.Services.AddCaptcha(builder.Configuration, builder.Environment);
 builder.Services.AddMedia(builder.Configuration);
 builder.Services.AddTrials(builder.Configuration);
+builder.Services.AddRetention(builder.Configuration);
+builder.Services.AddPdf();
 builder.Services.AddSeo();
 
 if (builder.Environment.IsProduction() && string.IsNullOrWhiteSpace(builder.Configuration["Platform:IpHashPepper"]))
@@ -109,6 +114,7 @@ app.MapAccountEndpoints();
 app.MapCspReportEndpoint();
 app.MapMediaEndpoint();
 app.MapSeoEndpoints();
+app.MapLegalPdfEndpoints();
 app.MapBlogFeed();
 app.MapShareImageEndpoints();
 app.MapRazorComponents<App>()
