@@ -1,6 +1,8 @@
-# Media, email, identities, ECS (web service + migrate task) and the load balancer.
+# Media, email, identities and, for compute fargate, ECS (web service + migrate task) and the load balancer.
+# compute server is in server.tf.
 
 data "aws_iam_policy_document" "ecs_tasks_assume" {
+  count = local.is_fargate ? 1 : 0
   statement {
     actions = ["sts:AssumeRole"]
     principals {
@@ -12,22 +14,26 @@ data "aws_iam_policy_document" "ecs_tasks_assume" {
 
 # ---- Task role: what the app itself may call (S3, SES). No keys in settings.
 resource "aws_iam_role" "task" {
+  count              = local.is_fargate ? 1 : 0
   name               = "${local.name}-task"
-  assume_role_policy = data.aws_iam_policy_document.ecs_tasks_assume.json
+  assume_role_policy = data.aws_iam_policy_document.ecs_tasks_assume[0].json
 }
 
 # ---- Execution role: what ECS needs to start the containers (images, logs, secrets).
 resource "aws_iam_role" "execution" {
+  count              = local.is_fargate ? 1 : 0
   name               = "${local.name}-execution"
-  assume_role_policy = data.aws_iam_policy_document.ecs_tasks_assume.json
+  assume_role_policy = data.aws_iam_policy_document.ecs_tasks_assume[0].json
 }
 
 resource "aws_iam_role_policy_attachment" "execution" {
-  role       = aws_iam_role.execution.name
+  count      = local.is_fargate ? 1 : 0
+  role       = aws_iam_role.execution[0].name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
 }
 
 data "aws_iam_policy_document" "execution_secrets" {
+  count = local.is_fargate ? 1 : 0
   statement {
     actions   = ["secretsmanager:GetSecretValue"]
     resources = compact([aws_secretsmanager_secret.app.arn, local.connection_secret_arn, local.config.registry.credentialsSecretArn])
@@ -35,9 +41,10 @@ data "aws_iam_policy_document" "execution_secrets" {
 }
 
 resource "aws_iam_role_policy" "execution_secrets" {
+  count  = local.is_fargate ? 1 : 0
   name   = "secrets"
-  role   = aws_iam_role.execution.id
-  policy = data.aws_iam_policy_document.execution_secrets.json
+  role   = aws_iam_role.execution[0].id
+  policy = data.aws_iam_policy_document.execution_secrets[0].json
 }
 
 # ---- S3 media (features.media = "s3")
@@ -130,9 +137,10 @@ data "aws_iam_policy_document" "task" {
   }
 }
 
+# Fargate: the task role. Server: the instance role (containers reach it through IMDSv2, hop limit 2).
 resource "aws_iam_role_policy" "task" {
   name   = "app"
-  role   = aws_iam_role.task.id
+  role   = local.is_server ? aws_iam_role.server[0].id : aws_iam_role.task[0].id
   policy = data.aws_iam_policy_document.task.json
 }
 
@@ -140,17 +148,26 @@ resource "aws_iam_role_policy" "task" {
 locals {
   environment = merge(
     {
-      ASPNETCORE_ENVIRONMENT        = "Production"
-      PublicSite__PublicOrigin      = local.config.public_origin
-      DataProtection__Store         = "Database"
+      ASPNETCORE_ENVIRONMENT   = "Production"
+      PublicSite__PublicOrigin = local.config.public_origin
+      DataProtection__Store    = "Database"
+      Media__CleanupEnabled    = "true"
+    },
+    # Tasks accept traffic from the ALB security group only, and the ALB sets X-Forwarded-For.
+    # (Server: compose.yml sets ReverseProxy__* for Caddy on the Docker network.)
+    local.is_fargate ? {
       ReverseProxy__Enabled         = "true"
       ReverseProxy__TrustAllProxies = "true"
-      Media__CleanupEnabled         = "true"
-    },
+    } : {},
     local.use_s3 ? {
       Media__Provider   = "S3"
       Media__S3__Bucket = aws_s3_bucket.media[0].bucket
       Media__S3__Region = local.config.region
+    } : {},
+    # compose.yml mounts the "media" volume at /media; backup.sh includes it.
+    local.is_server && !local.use_s3 && !contains(keys(local.config.app_settings), "Media__Provider") ? {
+      Media__Provider  = "Local"
+      Media__LocalPath = "/media"
     } : {},
     local.use_ses ? {
       Email__Provider          = "AmazonSes"
@@ -175,12 +192,14 @@ locals {
 }
 
 resource "aws_cloudwatch_log_group" "main" {
+  count             = local.is_fargate ? 1 : 0
   name              = "/ecs/${local.name}"
   retention_in_days = local.config.log_retention
 }
 
 resource "aws_ecs_cluster" "main" {
-  name = local.name
+  count = local.is_fargate ? 1 : 0
+  name  = local.name
   setting {
     name  = "containerInsights"
     value = "disabled"
@@ -188,13 +207,14 @@ resource "aws_ecs_cluster" "main" {
 }
 
 resource "aws_ecs_task_definition" "web" {
+  count                    = local.is_fargate ? 1 : 0
   family                   = "${local.name}-web"
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
   cpu                      = local.config.web.cpu
   memory                   = local.config.web.memoryMiB
-  task_role_arn            = aws_iam_role.task.arn
-  execution_role_arn       = aws_iam_role.execution.arn
+  task_role_arn            = aws_iam_role.task[0].arn
+  execution_role_arn       = aws_iam_role.execution[0].arn
   runtime_platform {
     cpu_architecture        = "X86_64"
     operating_system_family = "LINUX"
@@ -210,19 +230,20 @@ resource "aws_ecs_task_definition" "web" {
     stopTimeout           = 30
     logConfiguration = {
       logDriver = "awslogs"
-      options   = { "awslogs-group" = aws_cloudwatch_log_group.main.name, "awslogs-region" = local.config.region, "awslogs-stream-prefix" = "web" }
+      options   = { "awslogs-group" = aws_cloudwatch_log_group.main[0].name, "awslogs-region" = local.config.region, "awslogs-stream-prefix" = "web" }
     }
   }])
 }
 
 # One-off task deploy.ps1 runs (aws ecs run-task) before the web service moves to a new image.
 resource "aws_ecs_task_definition" "migrate" {
+  count                    = local.is_fargate ? 1 : 0
   family                   = "${local.name}-migrate"
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
   cpu                      = 256
   memory                   = 512
-  execution_role_arn       = aws_iam_role.execution.arn
+  execution_role_arn       = aws_iam_role.execution[0].arn
   runtime_platform {
     cpu_architecture        = "X86_64"
     operating_system_family = "LINUX"
@@ -235,22 +256,24 @@ resource "aws_ecs_task_definition" "migrate" {
     secrets               = [{ name = "ConnectionStrings__Default", valueFrom = local.connection_secret_arn }]
     logConfiguration = {
       logDriver = "awslogs"
-      options   = { "awslogs-group" = aws_cloudwatch_log_group.main.name, "awslogs-region" = local.config.region, "awslogs-stream-prefix" = "migrate" }
+      options   = { "awslogs-group" = aws_cloudwatch_log_group.main[0].name, "awslogs-region" = local.config.region, "awslogs-stream-prefix" = "migrate" }
     }
   }])
 }
 
 # ---- Load balancer. Blazor Server keeps a WebSocket open: long idle timeout and sticky sessions.
 resource "aws_lb" "main" {
+  count              = local.is_fargate ? 1 : 0
   name               = local.name
   load_balancer_type = "application"
   internal           = false
-  security_groups    = [aws_security_group.alb.id]
+  security_groups    = [aws_security_group.alb[0].id]
   subnets            = aws_subnet.public[*].id
   idle_timeout       = 600
 }
 
 resource "aws_lb_target_group" "web" {
+  count                = local.is_fargate ? 1 : 0
   name                 = "${local.name}-web"
   vpc_id               = aws_vpc.main.id
   port                 = 8080
@@ -274,20 +297,21 @@ resource "aws_lb_target_group" "web" {
 }
 
 resource "aws_lb_listener" "https" {
-  count             = local.use_https ? 1 : 0
-  load_balancer_arn = aws_lb.main.arn
+  count             = local.is_fargate && local.use_https ? 1 : 0
+  load_balancer_arn = aws_lb.main[0].arn
   port              = 443
   protocol          = "HTTPS"
   ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
   certificate_arn   = local.config.domain.certificateArn
   default_action {
     type             = "forward"
-    target_group_arn = aws_lb_target_group.web.arn
+    target_group_arn = aws_lb_target_group.web[0].arn
   }
 }
 
 resource "aws_lb_listener" "http" {
-  load_balancer_arn = aws_lb.main.arn
+  count             = local.is_fargate ? 1 : 0
+  load_balancer_arn = aws_lb.main[0].arn
   port              = 80
   protocol          = "HTTP"
 
@@ -307,15 +331,16 @@ resource "aws_lb_listener" "http" {
     for_each = local.use_https ? [] : [1]
     content {
       type             = "forward"
-      target_group_arn = aws_lb_target_group.web.arn
+      target_group_arn = aws_lb_target_group.web[0].arn
     }
   }
 }
 
 resource "aws_ecs_service" "web" {
+  count                              = local.is_fargate ? 1 : 0
   name                               = "${local.name}-web"
-  cluster                            = aws_ecs_cluster.main.id
-  task_definition                    = aws_ecs_task_definition.web.arn
+  cluster                            = aws_ecs_cluster.main[0].id
+  task_definition                    = aws_ecs_task_definition.web[0].arn
   desired_count                      = var.web_enabled ? local.config.web.minTasks : 0
   launch_type                        = "FARGATE"
   deployment_minimum_healthy_percent = 100
@@ -329,12 +354,12 @@ resource "aws_ecs_service" "web" {
 
   network_configuration {
     subnets          = aws_subnet.public[*].id
-    security_groups  = [aws_security_group.app.id]
+    security_groups  = [aws_security_group.app[0].id]
     assign_public_ip = true
   }
 
   load_balancer {
-    target_group_arn = aws_lb_target_group.web.arn
+    target_group_arn = aws_lb_target_group.web[0].arn
     container_name   = "web"
     container_port   = 8080
   }
@@ -343,18 +368,20 @@ resource "aws_ecs_service" "web" {
 }
 
 resource "aws_appautoscaling_target" "web" {
+  count              = local.is_fargate ? 1 : 0
   service_namespace  = "ecs"
-  resource_id        = "service/${aws_ecs_cluster.main.name}/${aws_ecs_service.web.name}"
+  resource_id        = "service/${aws_ecs_cluster.main[0].name}/${aws_ecs_service.web[0].name}"
   scalable_dimension = "ecs:service:DesiredCount"
   min_capacity       = var.web_enabled ? local.config.web.minTasks : 0
   max_capacity       = local.config.web.maxTasks
 }
 
 resource "aws_appautoscaling_policy" "web_cpu" {
+  count              = local.is_fargate ? 1 : 0
   name               = "${local.name}-cpu"
-  service_namespace  = aws_appautoscaling_target.web.service_namespace
-  resource_id        = aws_appautoscaling_target.web.resource_id
-  scalable_dimension = aws_appautoscaling_target.web.scalable_dimension
+  service_namespace  = aws_appautoscaling_target.web[0].service_namespace
+  resource_id        = aws_appautoscaling_target.web[0].resource_id
+  scalable_dimension = aws_appautoscaling_target.web[0].scalable_dimension
   policy_type        = "TargetTrackingScaling"
 
   target_tracking_scaling_policy_configuration {

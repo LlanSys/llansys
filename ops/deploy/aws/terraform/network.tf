@@ -1,4 +1,5 @@
-# Public subnets for the ALB and tasks (no NAT gateway), isolated subnets for RDS. Same layout as the CDK Vpc.
+# Public subnets for the ALB and tasks or the instance (no NAT gateway), isolated subnets for RDS. Same layout as
+# the CDK Vpc.
 
 resource "aws_vpc" "main" {
   cidr_block           = local.config.network.vpcCidr
@@ -47,14 +48,15 @@ resource "aws_route_table_association" "public" {
 # ---- Security groups
 
 resource "aws_security_group" "alb" {
+  count       = local.is_fargate ? 1 : 0
   name        = "${local.name}-alb"
   description = "Public HTTP(S) to the load balancer"
   vpc_id      = aws_vpc.main.id
 }
 
 resource "aws_vpc_security_group_ingress_rule" "alb" {
-  for_each          = { http4 = [80, "0.0.0.0/0", null], https4 = [443, "0.0.0.0/0", null], http6 = [80, null, "::/0"], https6 = [443, null, "::/0"] }
-  security_group_id = aws_security_group.alb.id
+  for_each          = local.is_fargate ? { http4 = [80, "0.0.0.0/0", null], https4 = [443, "0.0.0.0/0", null], http6 = [80, null, "::/0"], https6 = [443, null, "::/0"] } : {}
+  security_group_id = aws_security_group.alb[0].id
   ip_protocol       = "tcp"
   from_port         = each.value[0]
   to_port           = each.value[0]
@@ -63,31 +65,40 @@ resource "aws_vpc_security_group_ingress_rule" "alb" {
 }
 
 resource "aws_vpc_security_group_egress_rule" "alb" {
-  security_group_id            = aws_security_group.alb.id
+  count                        = local.is_fargate ? 1 : 0
+  security_group_id            = aws_security_group.alb[0].id
   ip_protocol                  = "tcp"
   from_port                    = 8080
   to_port                      = 8080
-  referenced_security_group_id = aws_security_group.app.id
+  referenced_security_group_id = aws_security_group.app[0].id
 }
 
 resource "aws_security_group" "app" {
+  count       = local.is_fargate ? 1 : 0
   name        = "${local.name}-app"
   description = "Web and migrate tasks"
   vpc_id      = aws_vpc.main.id
 }
 
 resource "aws_vpc_security_group_ingress_rule" "app_from_alb" {
-  security_group_id            = aws_security_group.app.id
+  count                        = local.is_fargate ? 1 : 0
+  security_group_id            = aws_security_group.app[0].id
   description                  = "From the load balancer only"
   ip_protocol                  = "tcp"
   from_port                    = 8080
   to_port                      = 8080
-  referenced_security_group_id = aws_security_group.alb.id
+  referenced_security_group_id = aws_security_group.alb[0].id
 }
 
 # Tasks pull images, read secrets and call S3/SES over the internet gateway.
 resource "aws_vpc_security_group_egress_rule" "app" {
-  security_group_id = aws_security_group.app.id
+  count             = local.is_fargate ? 1 : 0
+  security_group_id = aws_security_group.app[0].id
   ip_protocol       = "-1"
   cidr_ipv4         = "0.0.0.0/0"
+}
+
+# The security group the app runs in (Fargate tasks or the instance); RDS accepts connections from it.
+locals {
+  app_security_group_id = local.is_server ? aws_security_group.server[0].id : aws_security_group.app[0].id
 }
