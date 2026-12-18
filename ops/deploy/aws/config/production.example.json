@@ -1,7 +1,8 @@
 {
-  "$comment": "LlanSys on AWS. Read by BOTH the CDK app (ops/deploy/aws/cdk) and Terraform (ops/deploy/aws/terraform). Copy to production.json (git-ignored) and fill in. No secrets belong here: secret values live in AWS Secrets Manager.",
+  "$comment": "LlanSys on AWS. Read by BOTH the CDK app (ops/deploy/aws/cdk) and Terraform (ops/deploy/aws/terraform). Copy to production.json (git-ignored) and fill in. No secrets belong here: secret values live in AWS Secrets Manager. compute: server (one EC2 instance, uses the server block) or fargate (ECS + ALB, uses web; set features.database to rds). See ops/deploy/README.md section 5.",
 
   "iac": "cdk",
+  "compute": "server",
   "prefix": "llansys",
   "environment": "production",
   "account": "123456789012",
@@ -9,7 +10,7 @@
   "publicOrigin": "https://llansys.com",
 
   "features": {
-    "database": "rds",
+    "database": "local",
     "media": "s3",
     "email": "ses",
     "https": false
@@ -25,6 +26,16 @@
   "network": {
     "vpcCidr": "10.40.0.0/16",
     "availabilityZones": 2
+  },
+
+  "server": {
+    "instanceType": "t3.small",
+    "volumeGiB": 30,
+    "sshCidr": "",
+    "sshPublicKey": "",
+    "amiId": "",
+    "acmeEmail": "ops@llansys.com",
+    "backupAgeRecipient": ""
   },
 
   "web": {

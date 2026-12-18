@@ -9,6 +9,7 @@ use are picked separately, by configuration only, so any combination works, for 
 | Hetzner VPS | Postgres on the VPS | Hetzner Object Storage | Azure Communication Services | Azure Storage |
 | DigitalOcean droplet | Postgres on the droplet | Azure Blob | Resend | Backblaze B2 / any S3 |
 | Azure Container Apps | Azure Postgres Flexible | Azure Blob | Azure Communication Services | Azure-managed Postgres backups |
+| AWS EC2 server *(AWS default)* | Postgres on the instance | S3 (IAM role, no keys) | Amazon SES (IAM role) | age-encrypted dumps in S3 |
 | AWS ECS Fargate (CDK or Terraform) | RDS PostgreSQL | S3 (IAM role, no keys) | Amazon SES (IAM role) | RDS automated backups |
 
 Decision record: [ADR-0001](../../docs/architecture/ADR-0001-Hosting-and-Deployment-Targets.md).
@@ -171,10 +172,32 @@ the web app and smoke-tests it.
 Container App → Custom domains → add `llansys.com`; create the TXT (`asuid`) and A/CNAME records it shows in
 Namecheap/Cloudflare; choose the free managed certificate.
 
-## 5. AWS target: ECS Fargate (CDK or Terraform)
+## 5. AWS target: one server or ECS Fargate (CDK or Terraform)
 
 `aws/` holds two interchangeable implementations of the same infrastructure. Both read **one** config file,
-`aws/config/<environment>.json`, create the same resources with the same names, and hand the app the same settings:
+`aws/config/<environment>.json`, create the same resources with the same names, and hand the app the same settings.
+`compute` in that file picks what runs the app:
+
+| `compute` | What it builds | Fits |
+| --- | --- | --- |
+| `server` *(default)* | One EC2 instance (Ubuntu 24.04, `t3.small` by default) with an **Elastic IP**, running the [VPS kit](#3-vps-target-hetzner-or-digitalocean): Docker Compose, Caddy with free Let's Encrypt certificates, PostgreSQL in a container and the nightly encrypted backup | Demos and small sites; the cheapest AWS setup; any DNS host (an A record to a fixed IP) |
+| `fargate` | ECS Fargate behind a load balancer, RDS PostgreSQL | More traffic, rolling deploys, managed database |
+
+Both modes use S3 for media, SES for email and Secrets Manager, through an IAM role (no keys in settings), and ECR
+for images.
+
+**`server`** creates:
+
+- VPC over 2–3 zones (public subnets, no NAT gateway; isolated subnets used only by RDS)
+- the instance (IMDSv2 only, encrypted 30 GB disk, termination protection) with an instance role for SSM, ECR pulls,
+  S3, SES and its own secrets; security group open on 80/443 (and 443/UDP for HTTP/3); **22 only from
+  `server.sshCidr`** (empty = closed; use SSM Session Manager)
+- an "ops" bucket `<name>-ops-<account>`: `kit/` (the VPS kit the instance runs) and `backups/` (age-encrypted
+  dumps and media, 30 days)
+- Secrets Manager: `<name>/app` and `<name>/db-local` (the PostgreSQL container's password); SSM parameter
+  `/<name>/server-settings` (the app's settings, no secret values)
+
+**`fargate`** creates:
 
 - VPC over 2–3 zones: public subnets for the load balancer and tasks (no NAT gateway), isolated subnets for RDS
 - ALB with a 600 s idle timeout and **sticky sessions** (Blazor Server keeps a live connection per visitor),
@@ -187,10 +210,15 @@ Namecheap/Cloudflare; choose the free managed certificate.
 
 | Flag | Values | What the app is told |
 | --- | --- | --- |
-| `database` | `rds` (create RDS PostgreSQL) · `external` (`database.externalConnectionSecretArn`, a secret holding the connection string) | `ConnectionStrings__Default` from Secrets Manager |
-| `media` | `s3` (create a private bucket) · `app` (choose in `appSettings`, e.g. Hetzner Object Storage) | `Media__Provider=S3`, `Media__S3__Bucket`, `Media__S3__Region` |
+| `database` | `local` (PostgreSQL on the instance; `server` only, its default) · `rds` (create RDS PostgreSQL; `fargate`'s default, also works with `server`) · `external` (`database.externalConnectionSecretArn`, a secret holding the connection string) | `ConnectionStrings__Default` (server: `DATABASE_CONNECTION` for rds/external) |
+| `media` | `s3` (create a private bucket) · `app` (choose in `appSettings`, e.g. Hetzner Object Storage; `server` defaults to the local volume) | `Media__Provider=S3`, `Media__S3__Bucket`, `Media__S3__Region` |
 | `email` | `ses` (verify the domain in SES) · `app` (e.g. Resend via `appSettings` + `appSecretKeys`) | `Email__Provider=AmazonSes`, `Email__AmazonSes__Region`, `Email__FromAddress` |
-| `https` | `true` (needs `domain.certificateArn`) · `false` (HTTP only, for a first trial) | — |
+| `https` | `fargate`: `true` (needs `domain.certificateArn`) · `false` (HTTP only, for a first trial). `server`: not used, Caddy always serves HTTPS for `domain.names` | — |
+
+The `server` block (only for `compute: server`): `instanceType` (x86_64, because the images are), `volumeGiB`,
+`sshCidr`, `sshPublicKey` (for the `llansys` admin user), `amiId` (empty = Canonical's current Ubuntu 24.04,
+pinned on the first deploy), `acmeEmail` (Let's Encrypt expiry warnings) and `backupAgeRecipient` (an age public
+key, `age-keygen`; empty = no nightly backup). `environment` must be `production` or `staging` in this mode.
 
 `registry.type` is `ecr` (deploy.ps1 creates the repositories and copies the images from GHCR) or `external`
 (`webRepository` = full path such as `ghcr.io/llansys/llansys-web`, plus `credentialsSecretArn` if private).
@@ -198,9 +226,10 @@ Anything in `appSettings` overrides the defaults; secret settings are listed by 
 values go in the `<name>/app` secret, never in the file. The app still refuses to start on a half-configured
 provider, so a wrong flag fails the deploy.
 
-`iac` picks the tool (`cdk` or `terraform`; `-Tool` overrides it). **One tool per environment**: deploy.ps1 records
-the tool in SSM (`/<name>/iac-tool`) and refuses the other, which would create duplicates. Moving an environment
-between tools means importing the resources (`terraform import` / `cdk import`), not just switching the flag.
+`iac` picks the tool (`cdk` or `terraform`; `-Tool` overrides it). **One tool and one compute mode per
+environment**: deploy.ps1 records both in SSM (`/<name>/iac-tool`, `/<name>/compute`) and refuses a different one,
+which would build a second copy next to the first. Moving between tools means importing the resources
+(`terraform import` / `cdk import`); moving between compute modes is in 5.5.
 
 ### 5.2 Once per account
 
@@ -209,7 +238,8 @@ between tools means importing the resources (`terraform import` / `cdk import`),
    **Terraform:** create a versioned S3 state bucket and copy `terraform/backend.hcl.example` to
    `terraform/backend-<environment>.hcl` (git-ignored).
 3. Copy `aws/config/production.example.json` to `aws/config/production.json` (git-ignored) and fill it in.
-4. Region: `af-south-1` (Cape Town) is closest to Kenya; `eu-west-1` (Ireland) is cheaper and has every service.
+4. Region: `af-south-1` (Cape Town) is closest to Kenya; `eu-west-1` (Ireland) has every service. Compare prices
+   for your region in the AWS Pricing Calculator.
 
 ### 5.3 Deploy
 
@@ -218,11 +248,35 @@ between tools means importing the resources (`terraform import` / `cdk import`),
 ./ops/deploy/aws/deploy.ps1 -Environment production -ImageTag sha-1a2b3c4
 ```
 
-It copies the images to ECR, applies with the new **migrate** image only, runs the migration (and stops if it
-fails), then moves the web service to the new image, waits for it to settle and checks `/health/ready`. The first
-deploy keeps the web service at 0 tasks until the schema exists.
+**server:** copies the images to ECR and applies the infrastructure, then copies the VPS kit to the ops bucket and
+runs `aws/server/bootstrap.sh` on the instance through **SSM Run Command** (no SSH). The bootstrap prepares the
+server on its first run (`server-setup.sh`), writes the environment file from `/<name>/server-settings` and Secrets
+Manager, then runs the VPS `deploy.sh`: migrations first, then the new web container, rolled back to the previous
+tag if it is not healthy. Last, it checks `/health/ready` on the container itself, so this works before DNS points
+at the server.
+
+**fargate:** copies the images to ECR, applies with the new **migrate** image only, runs the migration (and stops
+if it fails), then moves the web service to the new image, waits for it to settle and checks `/health/ready`. The
+first deploy keeps the web service at 0 tasks until the schema exists.
 
 ### 5.4 After the first deploy
+
+**server**
+
+1. **DNS:** A records for each name in `domain.names` (e.g. `@` and `www`) → the `ServerPublicIp` output. This works
+   at Namecheap. Caddy gets the certificates as soon as the names resolve; the first name is the canonical one and
+   the others redirect to it.
+2. **Secrets:** Secrets Manager → `<name>/app` → fill in the empty values, then run deploy.ps1 again with the same tag
+   (the environment file is rewritten on every deploy).
+3. **SES:** as below.
+4. **Backups:** set `server.backupAgeRecipient` and keep the private key off the server. `restore.sh` (in
+   `ops/deploy/vps/scripts`) restores a dump (section 3.6).
+5. **Shell:** `aws ssm start-session --target <ServerInstanceId>`, or SSH as `llansys` if `sshCidr` is set.
+6. Keep `server.instanceType` changes for a quiet moment (the instance restarts). A new AMI or subnet would
+   **replace** the instance and its disk; deploy.ps1 pins the AMI and Terraform refuses the replacement, but switch
+   with 5.5 instead.
+
+**fargate**
 
 1. **Secrets:** Secrets Manager → `<name>/app` → fill in the empty values (`Captcha__SecretKey`, …), then
    `aws ecs update-service --cluster <name> --service <name>-web --force-new-deployment`.
@@ -230,8 +284,33 @@ deploy keeps the web service at 0 tasks until the schema exists.
    CNAMEs in Namecheap/Cloudflare). Put its ARN in `domain.certificateArn`, set `features.https` to `true`, deploy again.
 3. **DNS:** CNAME `www` to the `AlbDnsName` output. For the bare domain use Cloudflare (CNAME flattening) or
    Route 53 (alias record); Namecheap cannot point an apex record at a load balancer.
-4. **SES:** add the three DKIM CNAMEs from the outputs, then request **production access** (SES starts in the sandbox,
-   which only sends to verified addresses).
+
+**Both:** add the three DKIM CNAMEs from the outputs, then request SES **production access** (SES starts in the
+sandbox, which only sends to verified addresses).
+
+### 5.5 Switching compute mode
+
+The guard refuses an in-place switch, because the two modes would otherwise run side by side or replace each
+other's data. Switch by building the new mode next to the old one, moving the data and then removing the old one.
+The public domain stays the same, so passkeys and sign-ins keep working.
+
+1. **Build the new mode under a temporary name:** copy the config to a new file, change `compute` and `prefix`
+   (e.g. `llansys2`; keep `environment` as it is, because a `server` named `staging` sends noindex headers), and
+   deploy it with the same image tag (`-Environment` is the new file's name). (Or, if you accept downtime, free the guard instead: back up, remove the old stack, delete
+   `/<name>/compute`, then deploy the new mode under the old name.)
+2. **Freeze writes** on the old site for the cut-over (announce a maintenance window; stop the web container or
+   scale the Fargate service to 0).
+3. **Database:** `pg_dump --format=custom --no-owner` from the old database, `pg_restore --clean --no-owner` into the
+   new one, then run the new deploy again (it migrates). On `server` the database is the `db` container
+   (`docker exec`); on `fargate` reach RDS from a one-off task or from the instance.
+4. **Media:** with `features.media` `s3` and the same bucket, nothing moves. Local media (`server`) is the
+   `cg-llansys-<environment>_media` volume: copy it to the S3 bucket (`aws s3 sync`) or into the new volume.
+5. **Point DNS** at the new mode (A records to the Elastic IP, or the load balancer as in 5.4) and wait for the old
+   records' TTL. The new config keeps the real domain in `publicOrigin` and `domain.names`.
+6. **Verify:** `/health/ready`, sign in (passkey and password), open an uploaded image, send a test contact form.
+7. **Remove the old one:** `cdk destroy` / `terraform destroy` (first turn off RDS deletion protection or instance
+   termination protection; Terraform also needs the `prevent_destroy` lines removed for that run), delete its SSM records (`/<name>/iac-tool`, `/compute`,
+   `/server-ami`) and empty, then delete, its retained buckets once nothing points at them.
 
 ## 6. Costs (estimates, verify current prices)
 
@@ -241,8 +320,9 @@ deploy keeps the web service at 0 tasks until the schema exists.
 | + Hetzner Object Storage (instead of local media) | + ~€5 |
 | DigitalOcean 2 GB droplet + backups | ~$14–16 |
 | Azure ACA (scale to 1) + Postgres B1ms + storage | ~$25–40 per environment |
-| AWS: ALB (~$18) + 1 Fargate task 0.5 vCPU/1 GB (~$18) + RDS db.t4g.micro 20 GB (~$15) + public IPv4 (~$4/address) + S3/Secrets/logs (~$3) | ~$60–65 per environment (less on the RDS/ALB free tier) |
-| Amazon SES | ~$0.10 per 1,000 emails |
+| AWS `server`: one `t3.small` instance, a 30 GB gp3 disk, one public IPv4 address (the Elastic IP), S3, Secrets Manager and SSM | Not checked: price it in the AWS Pricing Calculator for your region. One instance and no load balancer or RDS, so well below `fargate` |
+| AWS `fargate`: ALB + 1 Fargate task 0.5 vCPU/1 GB + RDS db.t4g.micro 20 GB + public IPv4 per task and load balancer + S3/Secrets/logs | Earlier estimate ~$60–65 per environment, not rechecked; use the AWS Pricing Calculator |
+| Amazon SES | ~$0.10 per 1,000 emails (not rechecked) |
 | Resend free tier / ACS email | $0 at low volume / ~$0.25 per 1,000 emails |
 | Domain (Namecheap `.com`), Cloudflare free, Turnstile free | ~$11/year |
 

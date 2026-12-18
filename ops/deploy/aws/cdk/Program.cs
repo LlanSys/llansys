@@ -17,7 +17,8 @@ var release = new ReleaseInput
 {
     WebImageTag = Context("webImageTag"),
     MigrateImageTag = Context("migrateImageTag"),
-    WebEnabled = !string.Equals(app.Node.TryGetContext("webEnabled") as string, "false", StringComparison.OrdinalIgnoreCase)
+    WebEnabled = !string.Equals(app.Node.TryGetContext("webEnabled") as string, "false", StringComparison.OrdinalIgnoreCase),
+    ServerAmiId = app.Node.TryGetContext("serverAmiId") as string ?? string.Empty
 };
 
 _ = new LlanSysStack(
@@ -26,10 +27,12 @@ _ = new LlanSysStack(
     config,
     release,
     new StackProps
-        {
-            StackName = config.Name,
-            Env = new Amazon.CDK.Environment { Account = config.Account, Region = config.Region },
-            Description = $"LlanSys {config.Environment} (ECS Fargate, ALB, RDS, S3, SES)"
-        });
+    {
+        StackName = config.Name,
+        Env = new Amazon.CDK.Environment { Account = config.Account, Region = config.Region },
+        Description = config.IsServer
+                ? $"LlanSys {config.Environment} (EC2 server with Elastic IP, S3, SES)"
+                : $"LlanSys {config.Environment} (ECS Fargate, ALB, RDS, S3, SES)"
+    });
 
 app.Synth();

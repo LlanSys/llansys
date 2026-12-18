@@ -1,6 +1,9 @@
 # One LlanSys environment (production or staging) on a VPS. Started by scripts/deploy.sh:
 #   ENVIRONMENT=production IMAGE_TAG=sha-abc123 docker compose -p cg-llansys-production -f compose.yml --env-file production.env up -d
 # The web container joins the shared "llansys-edge" network so Caddy can reach it as "<environment>-web".
+# Optional overrides (used by the AWS server mode, ops/deploy/aws/server/bootstrap.sh):
+#   WEB_IMAGE / MIGRATE_IMAGE   full repository paths when they don't follow ${IMAGE_REPOSITORY}-web/-migrate (ECR)
+#   DATABASE_CONNECTION         use another PostgreSQL (e.g. RDS) instead of the db container
 services:
   db:
     image: postgres:17
@@ -20,20 +23,20 @@ services:
 
   migrate:
     profiles: ["migrate"]
-    image: ${IMAGE_REPOSITORY:-ghcr.io/llansys/llansys}-migrate:${IMAGE_TAG:?set IMAGE_TAG}
+    image: ${MIGRATE_IMAGE:-${IMAGE_REPOSITORY:-ghcr.io/llansys/llansys}-migrate}:${IMAGE_TAG:?set IMAGE_TAG}
     environment:
-      ConnectionStrings__Default: Host=db;Database=llansys;Username=llansys;Password=${POSTGRES_PASSWORD}
+      ConnectionStrings__Default: ${DATABASE_CONNECTION:-Host=db;Database=llansys;Username=llansys;Password=${POSTGRES_PASSWORD}}
     depends_on:
       db:
         condition: service_healthy
     networks: [internal]
 
   web:
-    image: ${IMAGE_REPOSITORY:-ghcr.io/llansys/llansys}-web:${IMAGE_TAG:?set IMAGE_TAG}
+    image: ${WEB_IMAGE:-${IMAGE_REPOSITORY:-ghcr.io/llansys/llansys}-web}:${IMAGE_TAG:?set IMAGE_TAG}
     restart: unless-stopped
     env_file: ${ENVIRONMENT:?set ENVIRONMENT}.env
     environment:
-      ConnectionStrings__Default: Host=db;Database=llansys;Username=llansys;Password=${POSTGRES_PASSWORD}
+      ConnectionStrings__Default: ${DATABASE_CONNECTION:-Host=db;Database=llansys;Username=llansys;Password=${POSTGRES_PASSWORD}}
       DataProtection__Store: Database
       ReverseProxy__Enabled: "true"
       ReverseProxy__KnownNetworks__0: 172.16.0.0/12

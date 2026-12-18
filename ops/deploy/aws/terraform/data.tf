@@ -32,11 +32,11 @@ resource "aws_security_group" "db" {
 resource "aws_vpc_security_group_ingress_rule" "db_from_app" {
   count                        = local.use_rds ? 1 : 0
   security_group_id            = aws_security_group.db[0].id
-  description                  = "From web and migrate tasks"
+  description                  = local.is_server ? "From the instance" : "From web and migrate tasks"
   ip_protocol                  = "tcp"
   from_port                    = 5432
   to_port                      = 5432
-  referenced_security_group_id = aws_security_group.app.id
+  referenced_security_group_id = local.app_security_group_id
 }
 
 resource "random_password" "db" {
@@ -100,5 +100,6 @@ resource "aws_secretsmanager_secret_version" "db_connection" {
 }
 
 locals {
-  connection_secret_arn = local.use_rds ? aws_secretsmanager_secret.db_connection[0].arn : local.config.database.externalConnectionSecretArn
+  # Empty for features.database local (compose.yml's own connection string to the db container).
+  connection_secret_arn = local.use_rds ? aws_secretsmanager_secret.db_connection[0].arn : local.use_local_db ? "" : local.config.database.externalConnectionSecretArn
 }
